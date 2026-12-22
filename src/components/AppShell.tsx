@@ -60,7 +60,7 @@ function initState(): AppState {
         id: 'welcome',
         role: 'assistant',
         content:
-          'Hey Aarav! Tell me what you’re craving, your budget, and which hostel wave — I’ll discover Swiggy /food MCP tools and rank taste-first picks.',
+          'Hi Aarav — tell me what you’re craving, your budget, and which hostel wave. I’ll discover Swiggy /food MCP tools and rank taste-first picks.',
       },
     ],
     mcpLogs: [],
@@ -156,7 +156,7 @@ export function AppShell() {
       const data = (await res.json()) as { log?: McpToolLog; tools?: unknown[] };
       if (data.log) {
         setState((p) => ({ ...p, mcpLogs: [data.log!, ...p.mcpLogs].slice(0, 30) }));
-        showToast(`Discovered ${data.tools?.length ?? 0} /food MCP tools`);
+        showToast(`Discovered ${data.tools?.length ?? 0} /food tools`);
       }
     } catch {
       showToast('Failed to list MCP tools');
@@ -168,7 +168,7 @@ export function AppShell() {
     const params = new URLSearchParams(window.location.search);
     const oauthParam = params.get('oauth');
     if (oauthParam === 'connected') {
-      showToast('Swiggy /food OAuth connected!');
+      showToast('Swiggy /food OAuth connected');
       window.history.replaceState({}, '', window.location.pathname);
     } else if (oauthParam === 'error') {
       const reason = params.get('reason') || 'failed';
@@ -338,7 +338,8 @@ export function AppShell() {
           ...p,
           cart: [...p.cart, { menuItem: item, qty: 1, slotId: p.selectedSlot }],
           mcpCartSubtotal: mcpSubtotal,
-          paymentOptions: fetchedOptions && fetchedOptions.length > 0 ? fetchedOptions : p.paymentOptions,
+          paymentOptions:
+            fetchedOptions && fetchedOptions.length > 0 ? fetchedOptions : p.paymentOptions,
           selectedPaymentId:
             fetchedOptions && fetchedOptions.length > 0
               ? fetchedOptions[0].id
@@ -399,7 +400,7 @@ export function AppShell() {
         },
       };
     });
-    showToast('Roommate joined (demo) → ₹0 delivery unlocked');
+    showToast('Roommate joined — ₹0 delivery unlocked');
   };
 
   const handleCommit = async () => {
@@ -408,7 +409,8 @@ export function AppShell() {
     setOrderError(null);
     try {
       const localSub = state.cart.reduce((s, c) => s + c.menuItem.price * c.qty, 0);
-      const subtotal = state.mcpCartSubtotal && state.mcpCartSubtotal > 0 ? state.mcpCartSubtotal : localSub;
+      const subtotal =
+        state.mcpCartSubtotal && state.mcpCartSubtotal > 0 ? state.mcpCartSubtotal : localSub;
       const pricing = calculateCheckoutComparison(subtotal);
 
       if (!validateMcpCartCap(subtotal).allowed) {
@@ -476,7 +478,7 @@ export function AppShell() {
           },
         },
       }));
-      showToast(`Pickup Code ${order.pickupCode} ready!`);
+      showToast(`Pickup code ${order.pickupCode} ready`);
     } catch (err) {
       setOrderError(err instanceof Error ? err.message : 'Unable to place wave order.');
     } finally {
@@ -485,38 +487,43 @@ export function AppShell() {
   };
 
   const nav: { id: ViewId; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: 'waves', label: 'Wave Hub', icon: <Flame className="w-4 h-4" /> },
-    { id: 'loopbot', label: 'LoopBot', icon: <Sparkles className="w-4 h-4" /> },
+    { id: 'waves', label: 'Wave Hub', icon: <Flame className="w-[18px] h-[18px]" strokeWidth={1.75} /> },
+    { id: 'loopbot', label: 'LoopBot', icon: <Sparkles className="w-[18px] h-[18px]" strokeWidth={1.75} /> },
     {
       id: 'pass',
       label: 'Checkout',
-      icon: <QrCode className="w-4 h-4" />,
+      icon: <QrCode className="w-[18px] h-[18px]" strokeWidth={1.75} />,
       badge: cartCount || (state.committedOrder ? 1 : undefined),
     },
   ];
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#ECEAE4] text-[#141110]">
-      {/* Main Area: 390px Centered Mobile Frame on Desktop, Full-Width on Mobile */}
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:flex-row bg-[#EFECE7] text-[#161311]">
+      {/* Main Studio Area: Entire 390px Mobile Frame Fits Inside Any Desktop Viewport */}
       <div
-        className={`flex-1 flex flex-col items-center justify-start py-0 lg:py-6 px-0 lg:px-6 transition-all ${
+        className={`flex-1 flex flex-col items-center justify-center py-0 lg:py-4 px-0 lg:px-6 transition-all lg:h-screen ${
           inspectorOpen ? 'lg:w-[66%]' : 'w-full'
         }`}
       >
-        <div className="w-full max-w-[390px] min-h-screen lg:min-h-[820px] bg-[#F6F5F2] lg:rounded-[36px] lg:border-[8px] lg:border-[#12100E] lg:shadow-2xl flex flex-col overflow-hidden relative">
-          {/* Top App Bar */}
-          <header className="sticky top-0 z-20 bg-[#12100E] text-white px-4 py-2.5 flex items-center justify-between gap-2 shrink-0">
+        <div className="w-full max-w-[390px] h-screen lg:h-[min(812px,calc(100vh-32px))] bg-[#F7F5F2] lg:rounded-[34px] lg:border lg:border-[#DDD7CD] lg:ring-[7px] lg:ring-[#161311] lg:phone-shadow flex flex-col overflow-hidden relative">
+          {/* Calm, Clean App Header */}
+          <header className="bg-[#FFFFFF]/95 backdrop-blur-md border-b border-[#E9E4DC] px-4 py-2.5 flex items-center justify-between gap-2 shrink-0 z-20">
             <button
               type="button"
               onClick={() => setView('waves')}
-              className="flex items-center gap-2 min-w-0"
+              className="flex items-center gap-2 min-w-0 group"
             >
-              <span className="w-7 h-7 rounded-lg bg-[#FF5200] flex items-center justify-center shrink-0">
-                <Flame className="w-4 h-4 text-white" />
+              <span className="w-7 h-7 rounded-lg bg-[#FC8019] flex items-center justify-center shrink-0 shadow-[0_1px_2px_rgba(252,128,25,0.35)]">
+                <Flame className="w-4 h-4 text-white" strokeWidth={2} />
               </span>
-              <span className="text-sm font-black tracking-tight truncate">
-                Swiggy <span className="text-[#FF5200]">CampusLoop</span>
-              </span>
+              <div className="text-left leading-none">
+                <div className="text-[14px] font-bold tracking-tight text-[#161311]">
+                  CampusLoop
+                </div>
+                <div className="text-[10px] font-medium text-[#6B645E] mt-0.5">
+                  by Swiggy
+                </div>
+              </div>
             </button>
 
             <button
@@ -525,19 +532,25 @@ export function AppShell() {
                 if (window.innerWidth < 1024) setMobileInspectorOpen(true);
                 else setInspectorOpen((o) => !o);
               }}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#F7F5F2] hover:bg-[#EFECE7] border border-[#E9E4DC] text-[11px] font-semibold text-[#161311] transition shrink-0"
               aria-label="Toggle MCP Inspector"
             >
-              <Terminal className="w-3 h-3 text-[#FF5200]" />
-              MCP
-              <span className="px-1 rounded bg-[#FF5200] text-white text-[9px]">
+              <Terminal className="w-3.5 h-3.5 text-[#6B645E]" strokeWidth={1.75} />
+              <span>MCP</span>
+              <span className="font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-[#161311] text-white tabular-nums">
                 {state.mcpLogs.length}
               </span>
             </button>
           </header>
 
-          {/* Active Screen */}
-          <main className="flex-1 overflow-y-auto px-3.5 pt-3.5 pb-20">
+          {/* Screen Viewport */}
+          <main
+            className={`flex-1 min-h-0 ${
+              view === 'loopbot'
+                ? 'overflow-hidden p-3 flex flex-col'
+                : 'overflow-y-auto px-4 pt-3.5 pb-4'
+            }`}
+          >
             {view === 'waves' && (
               <WaveHubView
                 studentName={state.studentName}
@@ -626,15 +639,20 @@ export function AppShell() {
                   })
                 }
                 onResetOrder={() =>
-                  setState((p) => ({ ...p, committedOrder: null, cart: [], mcpCartSubtotal: null }))
+                  setState((p) => ({
+                    ...p,
+                    committedOrder: null,
+                    cart: [],
+                    mcpCartSubtotal: null,
+                  }))
                 }
                 onGoLoopBot={() => setView('loopbot')}
               />
             )}
           </main>
 
-          {/* Bottom Tab Bar (3 Core Hero Screens) */}
-          <nav className="sticky lg:absolute bottom-0 inset-x-0 z-20 bg-white border-t border-slate-200 px-3 py-2 grid grid-cols-3 gap-1">
+          {/* Minimal Bottom Tab Bar — Always Pinned Inside Frame */}
+          <nav className="shrink-0 z-20 bg-[#FFFFFF]/95 backdrop-blur-md border-t border-[#E9E4DC] px-4 py-2 grid grid-cols-3 gap-1">
             {nav.map((n) => {
               const active = view === n.id;
               return (
@@ -642,14 +660,17 @@ export function AppShell() {
                   key={n.id}
                   type="button"
                   onClick={() => setView(n.id)}
-                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-bold transition relative ${
-                    active ? 'bg-orange-50 text-[#FF5200]' : 'text-slate-500 hover:text-[#12100E]'
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[11px] font-semibold transition relative ${
+                    active ? 'text-[#FC8019]' : 'text-[#6B645E] hover:text-[#161311]'
                   }`}
                 >
                   {n.icon}
                   <span>{n.label}</span>
+                  {active && (
+                    <span className="absolute -bottom-0.5 w-5 h-[2px] rounded-full bg-[#FC8019]" />
+                  )}
                   {n.badge !== undefined && (
-                    <span className="absolute top-0.5 right-4 min-w-[16px] h-4 px-1 rounded-full bg-[#FF5200] text-white text-[9px] font-black flex items-center justify-center">
+                    <span className="absolute top-0.5 right-5 min-w-[16px] h-4 px-1 rounded-full bg-[#FC8019] text-white text-[9.5px] font-bold flex items-center justify-center tabular-nums shadow-sm">
                       {n.badge}
                     </span>
                   )}
@@ -658,8 +679,9 @@ export function AppShell() {
             })}
           </nav>
 
+          {/* Subtle Toast */}
           {toast && (
-            <div className="fixed lg:absolute bottom-20 left-1/2 -translate-x-1/2 z-40 rounded-full bg-[#12100E] text-white px-3.5 py-1.5 text-[11px] font-bold shadow-xl border border-[#FF5200] whitespace-nowrap">
+            <div className="fixed lg:absolute bottom-[68px] left-1/2 -translate-x-1/2 z-40 rounded-full bg-[#161311] text-white px-4 py-1.5 text-[11.5px] font-medium shadow-lg whitespace-nowrap">
               {toast}
             </div>
           )}
@@ -668,7 +690,7 @@ export function AppShell() {
 
       {/* Desktop Right-Side MCP Inspector Panel */}
       {inspectorOpen && (
-        <div className="hidden lg:block lg:w-[34%] lg:max-w-[440px] lg:h-screen lg:sticky lg:top-0">
+        <div className="hidden lg:block lg:w-[34%] lg:max-w-[430px] lg:h-screen lg:sticky lg:top-0">
           <McpInspector
             logs={state.mcpLogs}
             mcpMode={state.mcpMode}
@@ -687,7 +709,7 @@ export function AppShell() {
 
       {/* Mobile Bottom-Sheet MCP Inspector */}
       {mobileInspectorOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 bg-black/60 flex flex-col justify-end">
+        <div className="lg:hidden fixed inset-0 z-50 bg-[#161311]/55 backdrop-blur-[2px] flex flex-col justify-end">
           <div className="w-full max-w-[430px] mx-auto">
             <McpInspector
               isMobileSheet

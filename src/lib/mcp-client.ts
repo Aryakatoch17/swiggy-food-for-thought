@@ -87,50 +87,70 @@ async function discoverOAuthMetadata(): Promise<{
   authorizationEndpoint: string;
   tokenEndpoint: string;
   registrationEndpoint?: string;
+  scopesSupported?: string[];
 }> {
   const mcpUrl = new URL(getSwiggyFoodMcpUrl());
   const origin = mcpUrl.origin;
 
   const fallbackAuth =
-    process.env.SWIGGY_OAUTH_AUTHORIZE_URL || `${origin}/oauth/authorize`;
+    process.env.SWIGGY_OAUTH_AUTHORIZE_URL || `${origin}/auth/authorize`;
   const fallbackToken =
-    process.env.SWIGGY_OAUTH_TOKEN_URL || `${origin}/oauth/token`;
+    process.env.SWIGGY_OAUTH_TOKEN_URL || `${origin}/auth/token`;
+  const fallbackReg = `${origin}/auth/register`;
+
+  // Try RFC 8414 origin-level metadata FIRST (Swiggy serves it at `/.well-known/oauth-authorization-server`),
+  // then fall back to protected-resource authorization_servers URLs if needed.
+  const candidateUrls: string[] = [`${origin}/.well-known/oauth-authorization-server`];
 
   try {
     const prRes = await fetch(`${origin}/.well-known/oauth-protected-resource`, {
       cache: 'no-store',
     });
-    let authServerOrigin = origin;
     if (prRes.ok) {
       const pr = (await prRes.json()) as { authorization_servers?: string[] };
-      if (Array.isArray(pr.authorization_servers) && pr.authorization_servers[0]) {
-        authServerOrigin = pr.authorization_servers[0].replace(/\/$/, '');
+      if (Array.isArray(pr.authorization_servers)) {
+        for (const asUrl of pr.authorization_servers) {
+          try {
+            const parsed = new URL(asUrl);
+            const rootMeta = `${parsed.origin}/.well-known/oauth-authorization-server`;
+            if (!candidateUrls.includes(rootMeta)) candidateUrls.push(rootMeta);
+          } catch {
+            // ignore malformed URL
+          }
+        }
       }
     }
-
-    const asRes = await fetch(
-      `${authServerOrigin}/.well-known/oauth-authorization-server`,
-      { cache: 'no-store' }
-    );
-    if (asRes.ok) {
-      const meta = (await asRes.json()) as {
-        authorization_endpoint?: string;
-        token_endpoint?: string;
-        registration_endpoint?: string;
-      };
-      return {
-        authorizationEndpoint: meta.authorization_endpoint || fallbackAuth,
-        tokenEndpoint: meta.token_endpoint || fallbackToken,
-        registrationEndpoint: meta.registration_endpoint,
-      };
-    }
   } catch {
-    // Use fallback URLs if discovery is unreachable
+    // ignore protected-resource fetch errors
+  }
+
+  for (const metaUrl of candidateUrls) {
+    try {
+      const asRes = await fetch(metaUrl, { cache: 'no-store' });
+      if (asRes.ok) {
+        const meta = (await asRes.json()) as {
+          authorization_endpoint?: string;
+          token_endpoint?: string;
+          registration_endpoint?: string;
+          scopes_supported?: string[];
+        };
+        return {
+          authorizationEndpoint: meta.authorization_endpoint || fallbackAuth,
+          tokenEndpoint: meta.token_endpoint || fallbackToken,
+          registrationEndpoint: meta.registration_endpoint || fallbackReg,
+          scopesSupported: meta.scopes_supported,
+        };
+      }
+    } catch {
+      // try next candidate
+    }
   }
 
   return {
     authorizationEndpoint: fallbackAuth,
     tokenEndpoint: fallbackToken,
+    registrationEndpoint: fallbackReg,
+    scopesSupported: ['mcp:tools', 'mcp:resources', 'mcp:prompts'],
   };
 }
 
@@ -148,7 +168,7 @@ export async function buildOAuthAuthorizeUrl(origin: string): Promise<string> {
         body: JSON.stringify({
           client_name: 'Swiggy CampusLoop Demo',
           redirect_uris: [redirectUri],
-          grant_types: ['authorization_code'],
+          grant_types: ['authorization_code', 'refresh_token'],
           response_types: ['code'],
           token_endpoint_auth_method: 'none',
         }),
@@ -163,7 +183,7 @@ export async function buildOAuthAuthorizeUrl(origin: string): Promise<string> {
   }
 
   if (!clientId) {
-    clientId = 'campusloop-demo';
+    clientId = 'swiggy-mcp';
   }
 
   const verifier = crypto.randomBytes(32).toString('base64url');
@@ -178,11 +198,15 @@ export async function buildOAuthAuthorizeUrl(origin: string): Promise<string> {
     createdAt: Date.now(),
   });
 
+  const defaultScope = meta.scopesSupported?.length
+    ? meta.scopesSupported.join(' ')
+    : 'mcp:tools mcp:resources mcp:prompts';
+
   const url = new URL(meta.authorizationEndpoint);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('client_id', clientId);
   url.searchParams.set('redirect_uri', redirectUri);
-  url.searchParams.set('scope', process.env.SWIGGY_OAUTH_SCOPE || 'food:read food:cart food:orders');
+  url.searchParams.set('scope', process.env.SWIGGY_OAUTH_SCOPE || defaultScope);
   url.searchParams.set('state', state);
   url.searchParams.set('code_challenge', challenge);
   url.searchParams.set('code_challenge_method', 'S256');

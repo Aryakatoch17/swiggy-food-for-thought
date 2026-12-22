@@ -2,15 +2,14 @@
 
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowRight,
   BadgeCheck,
-  BellRing,
+  Bell,
   ChevronRight,
   Clock,
-  Edit3,
-  Flame,
   MessageCircle,
+  Pencil,
   ShieldAlert,
-  Sparkles,
   Trophy,
   Vote,
   X,
@@ -108,56 +107,42 @@ export function WaveHubView({
   };
 
   return (
-    <div className="space-y-3.5 pb-6">
-      {/* Header Hero Card */}
-      <section className="rounded-2xl bg-[#FF5200] text-white p-4 shadow-md border border-[#12100E]/10 space-y-3">
+    <div className="space-y-4">
+      {/* Greeting + Verified Hostel Badge */}
+      <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#12100E] text-white text-[10.5px] font-bold">
-            <BadgeCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#E9E4DC] text-[11px] font-medium text-[#161311] shadow-[0_1px_2px_rgba(22,19,17,0.03)]">
+            <BadgeCheck className="w-3.5 h-3.5 text-[#15803D] shrink-0" strokeWidth={2} />
             <span>{hostel.name} - Verified Student</span>
           </div>
+
           <select
             value={hostelId}
             onChange={(e) => onChangeHostel(Number(e.target.value))}
-            aria-label="Select hostel"
-            className="bg-white/20 hover:bg-white/25 text-white rounded-full px-2.5 py-1 text-[10px] font-bold border border-white/30 focus:outline-none cursor-pointer"
+            aria-label="Select hostel block"
+            className="bg-transparent text-[#6B645E] hover:text-[#161311] text-[11px] font-semibold focus:outline-none cursor-pointer"
           >
             {HOSTELS.map((h) => (
-              <option key={h.id} value={h.id} className="text-[#12100E]">
-                {h.name}
+              <option key={h.id} value={h.id}>
+                Switch ({h.short})
               </option>
             ))}
           </select>
         </div>
 
         <div>
-          <h1 className="text-xl font-black tracking-tight leading-tight">
-            Hey {studentName}, pool into the next Drop Wave
+          <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[#161311] leading-tight">
+            Hi {studentName}, ready to pool?
           </h1>
-          <p className="text-[11.5px] text-white/90 mt-0.5">
-            One rider trip to {hostel.gateLocation} · ₹0 delivery at 2+ orders.
+          <p className="text-[12.5px] text-[#6B645E] mt-1 leading-relaxed">
+            Scheduled orders batch into one rider trip to {hostel.gateLocation}.
           </p>
         </div>
+      </div>
 
-        <button
-          type="button"
-          onClick={() =>
-            onAskLoopBot(
-              'Spicy high-protein roll under ₹200 for the 10:45 PM wave',
-              'night-2245'
-            )
-          }
-          className="w-full py-2.5 px-3 rounded-xl bg-[#12100E] hover:bg-black text-white text-xs font-bold flex items-center justify-center gap-1.5 transition"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-[#FF5200]" />
-          Ask LoopBot for tonight&apos;s wave
-          <ChevronRight className="w-3.5 h-3.5" />
-        </button>
-      </section>
-
-      {/* Proactive Nudge Banner */}
+      {/* Slim Proactive Nudge Notification */}
       {showAlertBanner && (
-        <div className="rounded-xl bg-[#12100E] text-white p-3 border-l-4 border-[#FF5200] flex items-start justify-between gap-2 shadow-sm">
+        <div className="rounded-2xl bg-[#161311] text-white px-3.5 py-3 flex items-start justify-between gap-2.5 shadow-[0_2px_8px_rgba(22,19,17,0.12)] border-l-[3px] border-l-[#FC8019]">
           <button
             type="button"
             onClick={() =>
@@ -166,22 +151,22 @@ export function WaveHubView({
                 'night-2245'
               )
             }
-            className="flex-1 text-left flex items-start gap-2 group"
+            className="flex-1 text-left flex items-start gap-2.5 group"
           >
-            <BellRing className="w-4 h-4 text-[#FF5200] shrink-0 mt-0.5" />
+            <Bell className="w-4 h-4 text-[#FC8019] shrink-0 mt-0.5" strokeWidth={1.75} />
             <div>
-              <div className="text-[11.5px] font-bold leading-snug group-hover:underline">
+              <div className="text-[12.5px] font-semibold leading-snug text-white group-hover:text-[#FFF4EC] transition">
                 Mess closes 9 PM - 10:45 wave open, 30 min left
               </div>
-              <div className="text-[10px] text-amber-300 font-semibold mt-0.5">
-                Tap to open LoopBot with prefilled query →
+              <div className="text-[11px] text-[#D6CEC5] mt-0.5 inline-flex items-center gap-1">
+                Order with LoopBot <ArrowRight className="w-3 h-3" />
               </div>
             </div>
           </button>
           <button
             type="button"
             onClick={onDismissAlert}
-            className="text-white/50 hover:text-white p-0.5 shrink-0"
+            className="text-white/40 hover:text-white p-0.5 transition shrink-0"
             aria-label="Dismiss nudge"
           >
             <X className="w-3.5 h-3.5" />
@@ -189,95 +174,107 @@ export function WaveHubView({
         </div>
       )}
 
-      {/* Next Wave Pool Progress + Fee Meter */}
-      <section className="rounded-2xl bg-white border border-slate-200 p-3.5 shadow-sm space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
+      {/* Featured Next Wave Pool Card */}
+      <section className="card-surface rounded-2xl p-4 space-y-3.5">
+        <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-[#FF5200]">
-                Next Wave · {activeMeta.time}
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold text-[#6B645E]">
+                Next wave · {activeMeta.time}
               </span>
-              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">
+              <span className="px-1.5 py-0.5 rounded-full bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] text-[9.5px] font-medium">
                 simulated for demo
               </span>
             </div>
-            <div className="text-sm font-black text-[#12100E] mt-0.5">
-              {poolCount} / 4 orders pooled · {hostel.short}
+            <div className="text-[17px] font-bold tracking-[-0.01em] text-[#161311] mt-1 tabular-nums">
+              {poolCount} of 4 orders pooled
             </div>
           </div>
+
           <span
-            className={`px-2 py-1 rounded-full text-[10px] font-bold shrink-0 ${
-              isRisk ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
+            className={`px-2.5 py-1 rounded-full text-[10.5px] font-semibold shrink-0 ${
+              isRisk
+                ? 'bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]'
+                : 'bg-[#ECFDF3] text-[#15803D] border border-[#BBF7D0]'
             }`}
           >
-            {isRisk ? '1 order · Solo fee' : '2+ · ₹0 del + ₹6'}
+            {isRisk ? 'Solo fee' : '₹0 delivery'}
           </span>
         </div>
 
-        {/* Progress Bar */}
-        <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+        {/* Slim Progress Bar */}
+        <div className="h-2 rounded-full bg-[#EFECE7] overflow-hidden">
           <div
             className={`h-full rounded-full transition-all duration-500 ${
-              isRisk ? 'bg-rose-500' : 'bg-emerald-500'
+              isRisk ? 'bg-[#B91C1C]' : 'bg-[#FC8019]'
             }`}
-            style={{ width: `${Math.max(15, poolPct)}%` }}
+            style={{ width: `${Math.max(12, poolPct)}%` }}
           />
         </div>
 
-        {/* Fee Meter */}
-        <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+        {/* Readable 2-step Fee Meter */}
+        <div className="grid grid-cols-2 gap-2">
           <div
-            className={`rounded-lg px-2 py-1.5 border font-semibold ${
+            className={`rounded-xl px-3 py-2 border text-[11px] transition ${
               isRisk
-                ? 'bg-rose-50 border-rose-300 text-rose-800'
-                : 'bg-slate-50 border-slate-200 text-slate-500'
+                ? 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
+                : 'bg-[#F7F5F2] border-transparent text-[#6B645E]'
             }`}
           >
-            <div className="font-bold">1 order</div>
-            <div>Standard fee</div>
+            <div className="font-semibold">1 order</div>
+            <div className="text-[10.5px] opacity-85 mt-0.5">Standard fee</div>
           </div>
           <div
-            className={`rounded-lg px-2 py-1.5 border font-semibold ${
+            className={`rounded-xl px-3 py-2 border text-[11px] transition ${
               !isRisk
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                : 'bg-slate-50 border-slate-200 text-slate-500'
+                ? 'bg-[#ECFDF3] border-[#BBF7D0] text-[#15803D]'
+                : 'bg-[#F7F5F2] border-transparent text-[#6B645E]'
             }`}
           >
-            <div className="font-bold">2+ orders</div>
-            <div>₹0 delivery + ₹6 pooled</div>
+            <div className="font-semibold">2+ orders</div>
+            <div className="text-[10.5px] opacity-90 mt-0.5">₹0 delivery + ₹6 pooled</div>
           </div>
         </div>
 
-        {isRisk && (
-          <div className="rounded-lg bg-rose-50 border border-rose-200 p-2 space-y-2">
-            <div className="flex items-start gap-1.5 text-[10.5px] font-semibold text-rose-800">
-              <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-600" />
+        {isRisk ? (
+          <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3 space-y-2.5">
+            <div className="flex items-start gap-2 text-[11.5px] text-[#991B1B] leading-snug">
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#B91C1C]" strokeWidth={1.75} />
               <span>
-                Pool &lt; 2 at cutoff: falls back to standard checkout (no subsidised solo trip).
+                If pool &lt; 2 at cutoff, falls back to standard checkout (no subsidised solo trip).
               </span>
             </div>
             <button
               type="button"
               onClick={() => onWhatsAppRescue(selectedSlot)}
-              className="w-full py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center justify-center gap-1"
+              className="w-full py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-[12px] font-semibold flex items-center justify-center gap-1.5 transition"
             >
-              <MessageCircle className="w-3.5 h-3.5" />
+              <MessageCircle className="w-3.5 h-3.5" strokeWidth={2} />
               Simulate roommate join (1 → 2)
             </button>
           </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onAskLoopBot(activeMeta.prefillPrompt, selectedSlot)}
+            className="w-full py-2.5 rounded-xl bg-[#FC8019] hover:bg-[#E56F0C] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5 shadow-[0_1px_2px_rgba(252,128,25,0.3)] transition"
+          >
+            Order for {activeMeta.time} wave
+            <ChevronRight className="w-4 h-4" strokeWidth={2} />
+          </button>
         )}
       </section>
 
-      {/* 4 Scheduled Drop Waves */}
+      {/* 4 Daily Drop Waves */}
       <section className="space-y-2">
         <div className="flex items-center justify-between px-0.5">
-          <h2 className="text-xs font-black uppercase tracking-wider text-slate-700">
-            4 Daily Drop Waves
+          <h2 className="text-[12px] font-semibold text-[#6B645E]">
+            Today&apos;s Drop Waves
           </h2>
-          <span className="text-[10px] text-slate-500 font-medium">T-45 min cutoff</span>
+          <span className="text-[11px] text-[#6B645E]">T-45 min cutoff</span>
         </div>
 
-        <div className="space-y-2">
+        <div className="card-surface rounded-2xl overflow-hidden divide-y divide-[#EFECE7]">
           {WAVE_SLOT_ORDER.map((slotId) => {
             const meta = WAVE_SLOTS[slotId];
             const pool = wavePools[slotId];
@@ -296,90 +293,77 @@ export function WaveHubView({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') onSelectSlot(slotId);
                 }}
-                className={`rounded-xl p-3 border transition cursor-pointer ${
-                  isSelected
-                    ? 'bg-orange-50 border-[#FF5200] shadow-sm'
-                    : 'bg-white border-slate-200 hover:border-slate-300'
+                className={`px-3.5 py-3 flex items-center justify-between gap-2 cursor-pointer transition ${
+                  isSelected ? 'bg-[#FFF4EC]' : 'bg-white hover:bg-[#FAF9F7]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      isSelected
+                        ? 'bg-[#FC8019]'
+                        : lowPool
+                        ? 'bg-[#D6CFC7]'
+                        : 'bg-[#15803D]'
+                    }`}
+                  />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-black text-[#12100E]">{meta.time}</span>
-                      <span className="text-[11px] font-bold text-slate-600">{meta.title}</span>
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-[14px] font-bold text-[#161311] tabular-nums">
+                        {meta.time}
+                      </span>
+                      <span className="text-[12px] font-medium text-[#6B645E] truncate">
+                        {meta.title}
+                      </span>
                     </div>
-                    <div className="text-[10px] text-slate-500 mt-0.5">
-                      {meta.cutoffLabel} · {pool.orderCount} pooled (demo)
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0 space-y-1">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#12100E] text-white font-mono text-[10px] font-bold">
-                      <Clock className="w-2.5 h-2.5 text-[#FF5200]" />
-                      {secsLeft === null ? '--:--' : formatCountdown(secsLeft)}
-                    </span>
-                    <div
-                      className={`text-[9.5px] font-bold ${
-                        lowPool ? 'text-rose-600' : 'text-emerald-600'
-                      }`}
-                    >
-                      {lowPool ? 'Needs 1 more' : '₹0 del unlocked'}
+                    <div className="text-[11px] text-[#6B645E] mt-0.5 tabular-nums">
+                      {meta.cutoffLabel} · {pool.orderCount} pooled ·{' '}
+                      <span className={lowPool ? 'text-[#B91C1C] font-medium' : 'text-[#15803D] font-medium'}>
+                        {lowPool ? 'Needs 1' : '₹0 del'}
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                {isSelected && (
-                  <div className="mt-2 pt-2 border-t border-orange-200/70 flex items-center justify-between gap-2">
-                    <span className="text-[10px] text-slate-600 font-medium truncate">
-                      Captain: {pool.captainName}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onAskLoopBot(meta.prefillPrompt, slotId);
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FF5200] hover:bg-[#E04800] text-white text-[10.5px] font-bold shrink-0"
-                    >
-                      <Flame className="w-3 h-3" />
-                      Order Wave
-                    </button>
-                  </div>
-                )}
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F7F5F2] border border-[#E9E4DC] text-[#161311] font-mono text-[10.5px] font-medium tabular-nums shrink-0">
+                  <Clock className="w-3 h-3 text-[#6B645E]" strokeWidth={1.75} />
+                  {secsLeft === null ? '--:--' : formatCountdown(secsLeft)}
+                </span>
               </div>
             );
           })}
         </div>
       </section>
 
-      {/* Monthly Pocket-Money Meter (MCP hydrated + manual fallback) */}
-      <section className="rounded-2xl bg-white border border-slate-200 p-3.5 shadow-sm space-y-2">
-        <div className="flex items-center justify-between gap-2">
+      {/* Pocket-Money Meter (MCP Hydrated + Manual Fallback) */}
+      <section className="card-surface rounded-2xl p-4 space-y-2.5">
+        <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                Pocket-Money Meter
+            <div className="flex items-center gap-2">
+              <span className="text-[12px] font-semibold text-[#161311]">
+                Pocket-money this month
               </span>
               <span
-                className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-medium border ${
                   budgetSource.mode === 'live'
-                    ? 'bg-emerald-100 text-emerald-700'
+                    ? 'bg-[#ECFDF3] border-[#BBF7D0] text-[#15803D]'
                     : budgetSource.mode === 'manual'
-                    ? 'bg-blue-100 text-blue-700'
-                    : 'bg-amber-100 text-amber-800'
+                    ? 'bg-[#F7F5F2] border-[#E9E4DC] text-[#6B645E]'
+                    : 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]'
                 }`}
               >
                 {budgetSource.mode === 'live'
-                  ? 'LIVE MCP'
+                  ? 'Live MCP'
                   : budgetSource.mode === 'manual'
-                  ? 'Manual entry'
-                  : 'SIMULATED MCP'}
+                  ? 'Manual'
+                  : 'Simulated MCP'}
               </span>
             </div>
-            <div className="text-sm font-black text-[#12100E] mt-0.5">
+            <div className="text-[15px] font-bold text-[#161311] mt-1 tabular-nums">
               ₹{monthlySpent.toLocaleString('en-IN')}
-              <span className="text-slate-400 font-semibold text-xs">
+              <span className="text-[#6B645E] font-medium text-[12.5px]">
                 {' '}
-                / ₹{monthlyBudget.toLocaleString('en-IN')}
+                of ₹{monthlyBudget.toLocaleString('en-IN')}
               </span>
             </div>
           </div>
@@ -387,54 +371,54 @@ export function WaveHubView({
           <button
             type="button"
             onClick={() => setEditingBudget((v) => !v)}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold"
+            className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#6B645E] hover:text-[#161311] transition"
           >
-            <Edit3 className="w-3 h-3" />
+            <Pencil className="w-3 h-3" strokeWidth={1.75} />
             {editingBudget ? 'Cancel' : 'Edit'}
           </button>
         </div>
 
-        <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+        <div className="h-1.5 rounded-full bg-[#EFECE7] overflow-hidden">
           <div
-            className={`h-full rounded-full transition-all ${
-              budgetPct > 85 ? 'bg-rose-500' : 'bg-[#FF5200]'
+            className={`h-full rounded-full transition-all duration-500 ${
+              budgetPct > 85 ? 'bg-[#B91C1C]' : 'bg-[#161311]'
             }`}
             style={{ width: `${Math.max(4, budgetPct)}%` }}
           />
         </div>
 
         {budgetSource.ordersCount !== undefined && !editingBudget && (
-          <div className="text-[10px] text-slate-500">
-            Hydrated from {budgetSource.ordersCount} recent order{budgetSource.ordersCount === 1 ? '' : 's'}
+          <p className="text-[11px] text-[#6B645E]">
+            From {budgetSource.ordersCount} recent order{budgetSource.ordersCount === 1 ? '' : 's'}
             {budgetSource.mode === 'simulated' ? ' (fixture fallback).' : ' via Swiggy Food MCP.'}
-          </div>
+          </p>
         )}
 
         {editingBudget && (
-          <form onSubmit={saveBudget} className="grid grid-cols-2 gap-2 pt-1">
-            <label className="text-[10px] font-semibold text-slate-600">
+          <form onSubmit={saveBudget} className="grid grid-cols-2 gap-2.5 pt-1">
+            <label className="text-[11px] font-medium text-[#6B645E]">
               Spent (₹)
               <input
                 type="number"
                 min={0}
                 value={spentDraft}
                 onChange={(e) => setSpentDraft(e.target.value)}
-                className="mt-0.5 w-full rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold text-[#12100E]"
+                className="mt-1 w-full rounded-xl border border-[#E9E4DC] bg-[#F7F5F2] px-2.5 py-1.5 text-[12.5px] font-semibold text-[#161311] tabular-nums focus:outline-none focus:border-[#FC8019]"
               />
             </label>
-            <label className="text-[10px] font-semibold text-slate-600">
-              Monthly budget (₹)
+            <label className="text-[11px] font-medium text-[#6B645E]">
+              Monthly cap (₹)
               <input
                 type="number"
                 min={500}
                 value={budgetDraft}
                 onChange={(e) => setBudgetDraft(e.target.value)}
-                className="mt-0.5 w-full rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold text-[#12100E]"
+                className="mt-1 w-full rounded-xl border border-[#E9E4DC] bg-[#F7F5F2] px-2.5 py-1.5 text-[12.5px] font-semibold text-[#161311] tabular-nums focus:outline-none focus:border-[#FC8019]"
               />
             </label>
             <button
               type="submit"
-              className="col-span-2 py-1.5 rounded-lg bg-[#12100E] text-white text-[11px] font-bold"
+              className="col-span-2 py-2 rounded-xl bg-[#161311] hover:bg-black text-white text-[12px] font-semibold transition"
             >
               Save manual entry
             </button>
@@ -442,19 +426,21 @@ export function WaveHubView({
         )}
       </section>
 
-      {/* Two Small Static Mock Cards — Labelled "Phase 2" */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="rounded-xl bg-white border border-dashed border-slate-300 p-3 space-y-2">
+      {/* Two Quiet Mock Cards — Labelled "Phase 2" */}
+      <div className="grid grid-cols-2 gap-2.5 pt-0.5">
+        <div className="rounded-2xl bg-[#FFFFFF]/70 border border-dashed border-[#D6CFC7] p-3 space-y-2">
           <div className="flex items-center justify-between gap-1">
-            <span className="inline-flex items-center gap-1 text-[10px] font-black text-slate-800">
-              <Vote className="w-3 h-3 text-[#FF5200]" />
-              {PHASE2_COLAB_VOTE.title}
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#161311] truncate">
+              <Vote className="w-3.5 h-3.5 text-[#6B645E] shrink-0" strokeWidth={1.75} />
+              Co-Lab Vote
             </span>
-            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[8.5px] font-bold uppercase shrink-0">
+            <span className="px-1.5 py-0.5 rounded-full bg-[#EFECE7] text-[#6B645E] text-[9px] font-medium shrink-0">
               {PHASE2_COLAB_VOTE.phaseLabel}
             </span>
           </div>
-          <p className="text-[10px] text-slate-500 leading-tight">{PHASE2_COLAB_VOTE.prompt}</p>
+          <p className="text-[10.5px] text-[#6B645E] leading-snug">
+            {PHASE2_COLAB_VOTE.prompt}
+          </p>
           <div className="space-y-1">
             {PHASE2_COLAB_VOTE.options.map((opt) => {
               const chosen = votedOption === opt.id;
@@ -463,44 +449,54 @@ export function WaveHubView({
                   key={opt.id}
                   type="button"
                   onClick={() => setVotedOption(opt.id)}
-                  className={`w-full px-2 py-1 rounded-lg border text-left text-[9.5px] font-bold flex items-center justify-between ${
+                  className={`w-full px-2.5 py-1.5 rounded-lg border text-left text-[10.5px] font-medium flex items-center justify-between transition ${
                     chosen
-                      ? 'bg-orange-50 border-[#FF5200] text-[#FF5200]'
-                      : 'bg-slate-50 border-slate-200 text-slate-700'
+                      ? 'bg-[#FFF4EC] border-[#FBD9B8] text-[#C2540A]'
+                      : 'bg-[#F7F5F2] border-transparent text-[#161311] hover:border-[#E9E4DC]'
                   }`}
                 >
                   <span className="truncate">{opt.label}</span>
-                  <span>{chosen ? opt.votes + 1 : opt.votes}</span>
+                  <span className="tabular-nums text-[#6B645E]">
+                    {chosen ? opt.votes + 1 : opt.votes}
+                  </span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        <div className="rounded-xl bg-white border border-dashed border-slate-300 p-3 space-y-2 flex flex-col justify-between">
+        <div className="rounded-2xl bg-[#FFFFFF]/70 border border-dashed border-[#D6CFC7] p-3 flex flex-col justify-between gap-2">
           <div>
             <div className="flex items-center justify-between gap-1">
-              <span className="inline-flex items-center gap-1 text-[10px] font-black text-slate-800">
-                <Trophy className="w-3 h-3 text-amber-500" />
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#161311] truncate">
+                <Trophy className="w-3.5 h-3.5 text-[#6B645E] shrink-0" strokeWidth={1.75} />
                 {PHASE2_SQUAD_XP.title}
               </span>
-              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[8.5px] font-bold uppercase shrink-0">
+              <span className="px-1.5 py-0.5 rounded-full bg-[#EFECE7] text-[#6B645E] text-[9px] font-medium shrink-0">
                 {PHASE2_SQUAD_XP.phaseLabel}
               </span>
             </div>
-            <div className="text-xs font-black text-[#12100E] mt-1.5">
-              {PHASE2_SQUAD_XP.xp} / {PHASE2_SQUAD_XP.nextGoal} XP
+            <div className="text-[14px] font-bold text-[#161311] mt-2 tabular-nums">
+              {PHASE2_SQUAD_XP.xp}{' '}
+              <span className="text-[11px] font-medium text-[#6B645E]">
+                / {PHASE2_SQUAD_XP.nextGoal} XP
+              </span>
             </div>
-            <div className="text-[9.5px] text-slate-500">{PHASE2_SQUAD_XP.squadName}</div>
+            <div className="text-[10.5px] text-[#6B645E] mt-0.5">
+              {PHASE2_SQUAD_XP.squadName}
+            </div>
           </div>
-          <div className="space-y-1">
-            <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+
+          <div className="space-y-1.5">
+            <div className="h-1.5 rounded-full bg-[#EFECE7] overflow-hidden">
               <div
-                className="h-full bg-amber-500 rounded-full"
-                style={{ width: `${Math.round((PHASE2_SQUAD_XP.xp / PHASE2_SQUAD_XP.nextGoal) * 100)}%` }}
+                className="h-full bg-[#B45309]/70 rounded-full"
+                style={{
+                  width: `${Math.round((PHASE2_SQUAD_XP.xp / PHASE2_SQUAD_XP.nextGoal) * 100)}%`,
+                }}
               />
             </div>
-            <div className="text-[9px] font-semibold text-amber-700 leading-tight">
+            <div className="text-[10px] text-[#6B645E] leading-snug">
               {PHASE2_SQUAD_XP.streak}
             </div>
           </div>
