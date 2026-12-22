@@ -1,20 +1,67 @@
-import type { HandoffMode } from './types';
+/**
+ * Single source of truth for all modeled pricing, solo overhead,
+ * wave fees, and per-trip unit economics constants.
+ *
+ * Every fee/cost constant below is explicitly labelled "modeled" in the UI
+ * and is never presented as live Swiggy internal billing data.
+ */
 
-export const MCP_MAX_CART_CAP_INR = 1000;
-export const CAPTAIN_CREDIT_PER_ORDER = 5.5;
-export const STATUS_QUO_SOLO_CM = -2.2;
-export const STATUS_QUO_SOLO_CM_PERCENT = -0.9;
-export const PROMO_PER_ORDER = 3.5;
-export const OTHER_VAR_PER_ORDER = 6.65;
+export const MODELED_CONFIG = {
+  label: 'modeled' as const,
+  solo: {
+    deliveryFeeInr: 32,
+    platformFeeInclGstInr: 17.58,
+    packagingGstRate: 0.125,
+    packagingAt210Inr: 26.25,
+  },
+  wave: {
+    deliveryFeeInr: 0,
+    pooledFeeInr: 6,
+    discountMinSubtotalInr: 160,
+    discountFlatInr: 20,
+    discountFallbackRate: 0.1,
+    packagingGstRate: 0.095,
+    packagingMinInr: 12,
+    packagingAt210Inr: 20,
+  },
+  trip: {
+    breakEvenOrders: 2,
+    riderTripPayoutByBatch: {
+      1: 58,
+      2: 74,
+      3: 81,
+      4: 90,
+      5: 100,
+      6: 110,
+    } as Record<number, number>,
+    statusQuoSoloCmInr: -2.2,
+    statusQuoSoloCmPercent: -0.9,
+    promoPerOrderInr: 3.5,
+    otherVarPerOrderInr: 6.65,
+    captainCreditPerOrderInr: 5.5,
+  },
+  mcpCartCapInr: 1000,
+} as const;
 
-export const RIDER_TRIP_PAYOUT_BY_BATCH: Record<number, number> = {
-  1: 58,
-  2: 74,
-  3: 81,
-  4: 90,
-  5: 100,
-  6: 110,
-};
+export const MCP_MAX_CART_CAP_INR = MODELED_CONFIG.mcpCartCapInr;
+export const CAPTAIN_CREDIT_PER_ORDER = MODELED_CONFIG.trip.captainCreditPerOrderInr;
+export const STATUS_QUO_SOLO_CM = MODELED_CONFIG.trip.statusQuoSoloCmInr;
+export const STATUS_QUO_SOLO_CM_PERCENT = MODELED_CONFIG.trip.statusQuoSoloCmPercent;
+export const PROMO_PER_ORDER = MODELED_CONFIG.trip.promoPerOrderInr;
+export const OTHER_VAR_PER_ORDER = MODELED_CONFIG.trip.otherVarPerOrderInr;
+export const WAVE_BREAK_EVEN_ORDERS = MODELED_CONFIG.trip.breakEvenOrders;
+export const RIDER_TRIP_PAYOUT_BY_BATCH = MODELED_CONFIG.trip.riderTripPayoutByBatch;
+
+export interface PerTripEconomics {
+  ordersPerTrip: number;
+  soloRiderCostPerOrder: number;
+  batchedRiderCostPerOrder: number;
+  riderCostSavedPerOrder: number;
+  riderTripPayout: number;
+  breakEvenOrders: number;
+  isProfitableBatch: boolean;
+  label: 'modeled';
+}
 
 export interface UnitEconomicsResult {
   batchSize: number;
@@ -27,8 +74,6 @@ export interface UnitEconomicsResult {
   riderLiftVsSolo: number;
   riderLiftPercent: number;
   captainCreditPerOrder: number;
-  handoffMode: HandoffMode;
-  handoffLabel: string;
   guardrailActive: boolean;
   unguardedWaveCm: number;
   cmPerOrder: number;
@@ -46,16 +91,22 @@ export function getRiderTripPayout(batchSize: number): number {
   return RIDER_TRIP_PAYOUT_BY_BATCH[c] ?? 58 + (c - 1) * 10;
 }
 
-export function getHandoffMode(batchSize: number): HandoffMode {
-  if (batchSize <= 1) return 'auto-fallback';
-  if (batchSize <= 3) return 'direct-gate';
-  return 'wave-captain';
-}
-
-export function getHandoffLabel(mode: HandoffMode): string {
-  if (mode === 'auto-fallback') return 'Auto-Fallback';
-  if (mode === 'direct-gate') return 'Direct Gate';
-  return 'Wave Captain';
+export function calculatePerTripEconomics(ordersPerTrip: number): PerTripEconomics {
+  const safeOrders = Math.max(1, Math.min(6, Math.round(ordersPerTrip)));
+  const soloRiderCostPerOrder = RIDER_TRIP_PAYOUT_BY_BATCH[1];
+  const riderTripPayout = getRiderTripPayout(safeOrders);
+  const batchedRiderCostPerOrder = round2(riderTripPayout / safeOrders);
+  const riderCostSavedPerOrder = round2(soloRiderCostPerOrder - batchedRiderCostPerOrder);
+  return {
+    ordersPerTrip: safeOrders,
+    soloRiderCostPerOrder,
+    batchedRiderCostPerOrder,
+    riderCostSavedPerOrder,
+    riderTripPayout,
+    breakEvenOrders: WAVE_BREAK_EVEN_ORDERS,
+    isProfitableBatch: safeOrders >= WAVE_BREAK_EVEN_ORDERS,
+    label: 'modeled',
+  };
 }
 
 export function calculateUnitEconomics(batchSize: number, aov: number): UnitEconomicsResult {
@@ -66,11 +117,10 @@ export function calculateUnitEconomics(batchSize: number, aov: number): UnitEcon
   const riderTripPayout = getRiderTripPayout(safeBatch);
   const riderCostPerOrder = round2(riderTripPayout / safeBatch);
   const captainCreditPerOrder = safeBatch >= 4 ? CAPTAIN_CREDIT_PER_ORDER : 0;
-  const handoffMode = getHandoffMode(safeBatch);
   const rawWaveCm = round2(
     adjRevenue - riderTripPayout / safeBatch - PROMO_PER_ORDER - OTHER_VAR_PER_ORDER - captainCreditPerOrder
   );
-  const guardrailActive = safeBatch === 1;
+  const guardrailActive = safeBatch < WAVE_BREAK_EVEN_ORDERS;
   const cmPerOrder = guardrailActive ? 0 : rawWaveCm;
   const cmPercent = guardrailActive ? 0 : round2((cmPerOrder / safeAov) * 100);
 
@@ -88,8 +138,6 @@ export function calculateUnitEconomics(batchSize: number, aov: number): UnitEcon
     riderLiftVsSolo,
     riderLiftPercent: round2((riderLiftVsSolo / RIDER_TRIP_PAYOUT_BY_BATCH[1]) * 100),
     captainCreditPerOrder,
-    handoffMode,
-    handoffLabel: getHandoffLabel(handoffMode),
     guardrailActive,
     unguardedWaveCm: rawWaveCm,
     cmPerOrder,
@@ -105,6 +153,7 @@ export interface CheckoutComparison {
   waveTotal: number;
   savings: number;
   savingsPercent: number;
+  modeled: true;
   solo: { food: number; delivery: number; platform: number; packGst: number; total: number };
   wave: { food: number; discount: number; delivery: number; pooledFee: number; packGst: number; total: number };
 }
@@ -118,17 +167,28 @@ export function calculateCheckoutComparison(foodSubtotal: number): CheckoutCompa
       waveTotal: 0,
       savings: 0,
       savingsPercent: 0,
+      modeled: true,
       solo: { food: 0, delivery: 0, platform: 0, packGst: 0, total: 0 },
       wave: { food: 0, discount: 0, delivery: 0, pooledFee: 0, packGst: 0, total: 0 },
     };
   }
 
-  const soloPack = food === 210 ? 26.25 : round2(food * 0.125);
-  const soloTotal = round2(food + 32 + 17.58 + soloPack);
+  const soloCfg = MODELED_CONFIG.solo;
+  const waveCfg = MODELED_CONFIG.wave;
 
-  const discount = food >= 160 ? 20 : round2(food * 0.1);
-  const wavePack = food === 210 ? 20 : round2(Math.max(12, food * 0.095));
-  const waveTotal = round2(Math.max(0, food - discount + 6 + wavePack));
+  const soloPack =
+    food === 210 ? soloCfg.packagingAt210Inr : round2(food * soloCfg.packagingGstRate);
+  const soloTotal = round2(food + soloCfg.deliveryFeeInr + soloCfg.platformFeeInclGstInr + soloPack);
+
+  const discount =
+    food >= waveCfg.discountMinSubtotalInr
+      ? waveCfg.discountFlatInr
+      : round2(food * waveCfg.discountFallbackRate);
+  const wavePack =
+    food === 210
+      ? waveCfg.packagingAt210Inr
+      : round2(Math.max(waveCfg.packagingMinInr, food * waveCfg.packagingGstRate));
+  const waveTotal = round2(Math.max(0, food - discount + waveCfg.deliveryFeeInr + waveCfg.pooledFeeInr + wavePack));
 
   const savings = round2(soloTotal - waveTotal);
   return {
@@ -137,8 +197,22 @@ export function calculateCheckoutComparison(foodSubtotal: number): CheckoutCompa
     waveTotal,
     savings,
     savingsPercent: round2((savings / soloTotal) * 100),
-    solo: { food, delivery: 32, platform: 17.58, packGst: soloPack, total: soloTotal },
-    wave: { food, discount, delivery: 0, pooledFee: 6, packGst: wavePack, total: waveTotal },
+    modeled: true,
+    solo: {
+      food,
+      delivery: soloCfg.deliveryFeeInr,
+      platform: soloCfg.platformFeeInclGstInr,
+      packGst: soloPack,
+      total: soloTotal,
+    },
+    wave: {
+      food,
+      discount,
+      delivery: waveCfg.deliveryFeeInr,
+      pooledFee: waveCfg.pooledFeeInr,
+      packGst: wavePack,
+      total: waveTotal,
+    },
   };
 }
 
@@ -155,7 +229,7 @@ export function validateMcpCartCap(cartTotal: number) {
 }
 
 export function calculatePilotPnl(avgBatchSize = 4, avgAov = 210) {
-  const totalOrders = 500 * 28; // 14,000 orders
+  const totalOrders = 500 * 28;
   const econ = calculateUnitEconomics(avgBatchSize, avgAov);
   const totalCm = Math.round(totalOrders * econ.cmPerOrder);
   const baselineSoloLoss = Math.round(totalOrders * STATUS_QUO_SOLO_CM);

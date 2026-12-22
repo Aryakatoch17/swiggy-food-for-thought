@@ -1,41 +1,66 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { BarChart3, ChevronLeft, Flame, QrCode, Settings2, Sparkles, Terminal } from 'lucide-react';
+import { Flame, QrCode, Sparkles, Terminal } from 'lucide-react';
 import { calculateCheckoutComparison, validateMcpCartCap } from '@/lib/economics';
-import { createInitialWavePools, HOSTELS, MENU_CATALOG, SAMPLE_BAGS, WAVE_SLOTS } from '@/lib/seed-data';
-import type { AppState, ChatMessage, CommittedOrder, McpAuthStatus, McpMode, McpToolLog, MenuItem, OrderStage, ViewId, WaveSlotId } from '@/lib/types';
+import {
+  createInitialWavePools,
+  DEFAULT_HOSTEL_ID,
+  generatePickupCode,
+  HOSTELS,
+  MOCK_PAYMENT_OPTIONS,
+  WAVE_SLOTS,
+} from '@/lib/seed-data';
+import type {
+  AppState,
+  ChatMessage,
+  CommittedOrder,
+  McpAuthStatus,
+  McpMode,
+  McpToolLog,
+  MenuItem,
+  OrderStage,
+  PaymentOption,
+  ViewId,
+  WaveSlotId,
+} from '@/lib/types';
 import { CheckoutView } from './CheckoutView';
-import { DemoControlPanel } from './DemoControlPanel';
-import { CampusFlameLogo } from './FireGraphics';
 import { LoopBotView } from './LoopBotView';
 import { McpInspector } from './McpInspector';
-import { OpsSimulatorView } from './OpsSimulatorView';
 import { WaveHubView } from './WaveHubView';
 
-const STORAGE_KEY = 'swiggy_campusloop_waves_v2';
-const STAGE_ORDER: OrderStage[] = ['wave-locked', 'kitchen-prep', 'rider-en-route', 'gate-handoff'];
+const STORAGE_KEY = 'swiggy_campusloop_v3';
+const STAGE_ORDER: OrderStage[] = [
+  'wave-locked',
+  'kitchen-prep',
+  'rider-en-route',
+  'captain-handoff',
+];
 
 function initState(): AppState {
   return {
     studentName: 'Aarav',
-    hostelId: 7,
+    hostelId: DEFAULT_HOSTEL_ID,
     monthlyBudget: 3500,
     monthlySpent: 2140,
+    budgetSource: { hydratedFromMcp: false, mode: 'simulated' },
     selectedSlot: 'night-2245',
     mcpMode: 'simulated',
-    safeDemoLock: true,
+    safeDemoMode: true,
     showAlertBanner: true,
     wavePools: createInitialWavePools(),
     cart: [],
+    mcpCartSubtotal: null,
+    paymentOptions: MOCK_PAYMENT_OPTIONS,
+    selectedPaymentId: MOCK_PAYMENT_OPTIONS[0].id,
     consent: 'auto-cancel',
-    splitWays: 4,
     committedOrder: null,
     chatMessages: [
       {
         id: 'welcome',
         role: 'assistant',
-        content: 'Yo Aarav! Hostel 7 is at 3/4 orders for 10:45 PM — ₹0 delivery unlocked. What are you craving?',
+        content:
+          'Hey Aarav! Tell me what you’re craving, your budget, and which hostel wave — I’ll discover Swiggy /food MCP tools and rank taste-first picks.',
       },
     ],
     mcpLogs: [],
@@ -47,10 +72,13 @@ export function AppShell() {
   const [hydrated, setHydrated] = useState(false);
   const [view, setView] = useState<ViewId>('waves');
   const [inspectorOpen, setInspectorOpen] = useState(true);
-  const [demoOpen, setDemoOpen] = useState(false);
+  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [authStatus, setAuthStatus] = useState<McpAuthStatus | null>(null);
   const [isThinking, setIsThinking] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
   const [addingId, setAddingId] = useState<string | null>(null);
+  const [isPlacing, setIsPlacing] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -64,10 +92,15 @@ export function AppShell() {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<AppState>;
-        setState((p) => ({ ...p, ...parsed, mcpLogs: parsed.mcpLogs?.slice(0, 20) ?? [] }));
+        setState((p) => ({
+          ...p,
+          ...parsed,
+          wavePools: parsed.wavePools ?? p.wavePools,
+          mcpLogs: parsed.mcpLogs?.slice(0, 20) ?? [],
+        }));
       }
     } catch {
-      // ignore
+      // ignore corrupted storage
     } finally {
       setHydrated(true);
     }
@@ -76,69 +109,169 @@ export function AppShell() {
   useEffect(() => {
     if (!hydrated) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, mcpLogs: state.mcpLogs.slice(0, 15) }));
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ ...state, mcpLogs: state.mcpLogs.slice(0, 15) })
+      );
     } catch {
-      // ignore
+      // ignore quota errors
     }
   }, [state, hydrated]);
 
   const callMcp = useCallback(
-    async (tool: string, args: Record<string, unknown> = {}, cartTotalInr?: number) => {
-      const res = await fetch('/api/mcp/call', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tool, args, mode: state.mcpMode, safeDemoLock: state.safeDemoLock, cartTotalInr }),
-      });
-      const log = (await res.json()) as McpToolLog;
-      if (log?.tool) setState((p) => ({ ...p, mcpLogs: [log, ...p.mcpLogs].slice(0, 30) }));
-      return log;
+    async (
+      tool: string,
+      args: Record<string, unknown> = {},
+      cartTotalInr?: number
+    ): Promise<McpToolLog | null> => {
+      try {
+        const res = await fetch('/api/mcp/call', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tool,
+            args,
+            mode: state.mcpMode,
+            safeDemoMode: state.safeDemoMode,
+            cartTotalInr,
+          }),
+        });
+        const log = (await res.json()) as McpToolLog & { error?: string };
+        if (log?.tool) {
+          setState((p) => ({ ...p, mcpLogs: [log, ...p.mcpLogs].slice(0, 30) }));
+          return log;
+        }
+        return null;
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'MCP call failed');
+        return null;
+      }
     },
-    [state.mcpMode, state.safeDemoLock]
+    [state.mcpMode, state.safeDemoMode, showToast]
   );
 
-  useEffect(() => {
-    fetch('/api/mcp/auth/status').then((r) => r.json()).then(setAuthStatus).catch(() => {});
-  }, []);
+  const discoverTools = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/mcp/tools?mode=${state.mcpMode}`);
+      const data = (await res.json()) as { log?: McpToolLog; tools?: unknown[] };
+      if (data.log) {
+        setState((p) => ({ ...p, mcpLogs: [data.log!, ...p.mcpLogs].slice(0, 30) }));
+        showToast(`Discovered ${data.tools?.length ?? 0} /food MCP tools`);
+      }
+    } catch {
+      showToast('Failed to list MCP tools');
+    }
+  }, [state.mcpMode, showToast]);
 
+  // Fetch OAuth / mock env status once on mount and surface OAuth callback feedback
   useEffect(() => {
-    if (hydrated && state.mcpLogs.length === 0) callMcp('get_food_orders', { hostelId: state.hostelId });
+    const params = new URLSearchParams(window.location.search);
+    const oauthParam = params.get('oauth');
+    if (oauthParam === 'connected') {
+      showToast('Swiggy /food OAuth connected!');
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (oauthParam === 'error') {
+      const reason = params.get('reason') || 'failed';
+      showToast(`OAuth error: ${reason}`);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+
+    fetch('/api/mcp/auth/status')
+      .then((r) => r.json())
+      .then((s: McpAuthStatus) => {
+        setAuthStatus(s);
+        if (s.connected && !s.mockEnvFlag) {
+          setState((p) => ({ ...p, mcpMode: 'live' }));
+        }
+      })
+      .catch(() => {});
+  }, [showToast]);
+
+  // Hydrate monthly pocket-money meter from MCP order history on load
+  useEffect(() => {
+    if (!hydrated || state.budgetSource.hydratedFromMcp) return;
+    (async () => {
+      const log = await callMcp('get_food_orders', { hostelId: state.hostelId, limit: 15 });
+      if (!log) return;
+      const resp = log.response ?? {};
+      const spent =
+        typeof resp.monthlySpent === 'number'
+          ? resp.monthlySpent
+          : Array.isArray(resp.recentOrders)
+          ? resp.recentOrders.reduce(
+              (s, o) => s + Number((o as { amount?: number }).amount ?? 0),
+              0
+            )
+          : state.monthlySpent;
+      const budget =
+        typeof resp.monthlyBudget === 'number' ? resp.monthlyBudget : state.monthlyBudget;
+      const ordersCount =
+        typeof resp.ordersCount === 'number'
+          ? resp.ordersCount
+          : Array.isArray(resp.recentOrders)
+          ? resp.recentOrders.length
+          : undefined;
+
+      setState((p) => ({
+        ...p,
+        monthlySpent: spent,
+        monthlyBudget: budget,
+        budgetSource: { hydratedFromMcp: true, mode: log.mode, ordersCount },
+      }));
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-      if (e.shiftKey && e.key.toLowerCase() === 'd') {
-        e.preventDefault();
-        setDemoOpen((o) => !o);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  const currentPools = state.wavePools[state.hostelId] ?? state.wavePools[7];
-  const currentPool = currentPools[state.selectedSlot];
+  const currentPools = state.wavePools[state.hostelId] ?? state.wavePools[DEFAULT_HOSTEL_ID];
+  const currentPool = currentPools[state.selectedSlot] ?? currentPools['night-2245'];
   const cartCount = state.cart.reduce((s, c) => s + c.qty, 0);
 
   const handleSend = useCallback(
     async (prompt: string) => {
-      setState((p) => ({ ...p, chatMessages: [...p.chatMessages, { id: `u-${Date.now()}`, role: 'user', content: prompt }] }));
+      setChatError(null);
+      setState((p) => ({
+        ...p,
+        chatMessages: [
+          ...p.chatMessages,
+          { id: `u-${Date.now()}`, role: 'user', content: prompt },
+        ],
+      }));
       setIsThinking(true);
       try {
         const res = await fetch('/api/loopbot', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt, hostelId: state.hostelId, slotId: state.selectedSlot, mode: state.mcpMode, safeDemoLock: state.safeDemoLock }),
+          body: JSON.stringify({
+            prompt,
+            hostelId: state.hostelId,
+            slotId: state.selectedSlot,
+            mode: state.mcpMode,
+            safeDemoMode: state.safeDemoMode,
+          }),
         });
-        const data = (await res.json()) as { slotId: WaveSlotId; message: string; items: MenuItem[]; logs: McpToolLog[] };
+        if (!res.ok) {
+          const errData = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(errData.error || `LoopBot failed (HTTP ${res.status})`);
+        }
+        const data = (await res.json()) as {
+          slotId: WaveSlotId;
+          message: string;
+          items: MenuItem[];
+          logs: McpToolLog[];
+          usedLlm?: boolean;
+        };
         const msg: ChatMessage = {
           id: `b-${Date.now()}`,
           role: 'assistant',
           content: data.message,
-          pipeline: (data.logs ?? []).map((l) => ({ tool: l.tool, latencyMs: l.latencyMs })),
+          pipeline: (data.logs ?? []).map((l) => ({
+            tool: l.tool,
+            latencyMs: l.latencyMs,
+            mode: l.mode,
+          })),
           items: data.items,
           addedIds: [],
+          usedLlm: data.usedLlm,
         };
         setState((p) => ({
           ...p,
@@ -146,38 +279,108 @@ export function AppShell() {
           chatMessages: [...p.chatMessages, msg],
           mcpLogs: [...(data.logs ?? []).slice().reverse(), ...p.mcpLogs].slice(0, 30),
         }));
+      } catch (err) {
+        setChatError(err instanceof Error ? err.message : 'Unable to reach LoopBot.');
       } finally {
         setIsThinking(false);
       }
     },
-    [state.hostelId, state.selectedSlot, state.mcpMode, state.safeDemoLock]
+    [state.hostelId, state.selectedSlot, state.mcpMode, state.safeDemoMode]
   );
 
   const handleAdd = useCallback(
     async (item: MenuItem) => {
-      const nextTotal = state.cart.reduce((s, c) => s + c.menuItem.price * c.qty, 0) + item.price;
+      const nextSub =
+        state.cart.reduce((s, c) => s + c.menuItem.price * c.qty, 0) + item.price;
       setAddingId(item.id);
-      if (!validateMcpCartCap(nextTotal).allowed) {
-        await callMcp('update_food_cart', { itemId: item.id }, nextTotal);
-        showToast('Blocked by ₹1,000 MCP cap!');
-        setAddingId(null);
-        return;
-      }
-      await callMcp('update_food_cart', { itemId: item.id, hostelId: state.hostelId }, nextTotal);
-      await callMcp('fetch_food_coupons', { hostelId: state.hostelId });
-      await callMcp('get_food_cart', { hostelId: state.hostelId, foodSubtotal: nextTotal });
-      await callMcp('get_payment_options', { hostelId: state.hostelId });
+      setOrderError(null);
+      try {
+        if (!validateMcpCartCap(nextSub).allowed) {
+          await callMcp('update_food_cart', { itemId: item.id, hostelId: state.hostelId }, nextSub);
+          showToast('Blocked by ₹1,000 MCP v1 cart cap');
+          return;
+        }
 
+        await callMcp(
+          'update_food_cart',
+          {
+            itemId: item.id,
+            restaurantId: item.kitchenId,
+            quantity: 1,
+            hostelId: state.hostelId,
+            reset: state.cart.length === 0,
+          },
+          nextSub
+        );
+        await callMcp('fetch_food_coupons', {
+          hostelId: state.hostelId,
+          foodSubtotal: nextSub,
+        });
+        const cartLog = await callMcp('get_food_cart', {
+          hostelId: state.hostelId,
+          foodSubtotal: nextSub,
+        });
+        const payLog = await callMcp('get_payment_options', {
+          hostelId: state.hostelId,
+          amount: nextSub,
+        });
+
+        const mcpSubtotal =
+          typeof cartLog?.response?.foodSubtotal === 'number'
+            ? (cartLog.response.foodSubtotal as number)
+            : nextSub;
+
+        const fetchedOptions = Array.isArray(payLog?.response?.options)
+          ? (payLog!.response.options as PaymentOption[])
+          : null;
+
+        setState((p) => ({
+          ...p,
+          cart: [...p.cart, { menuItem: item, qty: 1, slotId: p.selectedSlot }],
+          mcpCartSubtotal: mcpSubtotal,
+          paymentOptions: fetchedOptions && fetchedOptions.length > 0 ? fetchedOptions : p.paymentOptions,
+          selectedPaymentId:
+            fetchedOptions && fetchedOptions.length > 0
+              ? fetchedOptions[0].id
+              : p.selectedPaymentId,
+          committedOrder: null,
+          chatMessages: p.chatMessages.map((m) =>
+            m.items?.some((i) => i.id === item.id)
+              ? { ...m, addedIds: Array.from(new Set([...(m.addedIds ?? []), item.id])) }
+              : m
+          ),
+        }));
+        showToast(`Added ${item.name}`);
+      } finally {
+        setAddingId(null);
+      }
+    },
+    [state.cart, state.hostelId, callMcp, showToast]
+  );
+
+  const handleRemoveItem = useCallback(
+    async (index: number) => {
+      const target = state.cart[index];
+      if (!target) return;
+      const nextCart = state.cart.filter((_, i) => i !== index);
+      const nextSub = nextCart.reduce((s, c) => s + c.menuItem.price * c.qty, 0);
+      await callMcp(
+        'update_food_cart',
+        {
+          itemId: target.menuItem.id,
+          restaurantId: target.menuItem.kitchenId,
+          quantity: -target.qty,
+          hostelId: state.hostelId,
+        },
+        nextSub
+      );
       setState((p) => ({
         ...p,
-        cart: [...p.cart, { menuItem: item, qty: 1, slotId: p.selectedSlot }],
-        committedOrder: null,
-        chatMessages: p.chatMessages.map((m) =>
-          m.items?.some((i) => i.id === item.id) ? { ...m, addedIds: Array.from(new Set([...(m.addedIds ?? []), item.id])) } : m
-        ),
+        cart: nextCart,
+        mcpCartSubtotal: nextCart.length > 0 ? nextSub : null,
       }));
-      showToast(`Added ${item.name}!`);
-      setAddingId(null);
+      setOrderError(null);
+      showToast(`Removed ${target.menuItem.name}`);
     },
     [state.cart, state.hostelId, callMcp, showToast]
   );
@@ -196,272 +399,311 @@ export function AppShell() {
         },
       };
     });
-    showToast('WhatsApp rescue! Roommate joined → ₹0 fee unlocked!');
+    showToast('Roommate joined (demo) → ₹0 delivery unlocked');
   };
 
   const handleCommit = async () => {
-    const items = state.cart.length > 0 ? state.cart : [{ menuItem: MENU_CATALOG[1], qty: 1, slotId: state.selectedSlot }];
-    const sub = items.reduce((s, c) => s + c.menuItem.price * c.qty, 0);
-    const pricing = calculateCheckoutComparison(sub);
-    await callMcp('place_food_order', { hostelId: state.hostelId, total: pricing.waveTotal }, pricing.waveTotal);
+    if (state.cart.length === 0 || isPlacing) return;
+    setIsPlacing(true);
+    setOrderError(null);
+    try {
+      const localSub = state.cart.reduce((s, c) => s + c.menuItem.price * c.qty, 0);
+      const subtotal = state.mcpCartSubtotal && state.mcpCartSubtotal > 0 ? state.mcpCartSubtotal : localSub;
+      const pricing = calculateCheckoutComparison(subtotal);
 
-    const hostel = HOSTELS.find((h) => h.id === state.hostelId) ?? HOSTELS[6];
-    const nextSize = Math.max(currentPool.orderCount + 1, 2);
-    const order: CommittedOrder = {
-      batchId: `CL-${hostel.short}-2245`,
-      hostelId: state.hostelId,
-      slotId: state.selectedSlot,
-      slotLabel: WAVE_SLOTS[state.selectedSlot].time,
-      pin: '4829',
-      items,
-      total: pricing.waveTotal,
-      soloTotal: pricing.soloTotal,
-      savings: pricing.savings,
-      splitWays: state.splitWays,
-      consent: state.consent,
-      stage: nextSize >= 4 ? 'gate-handoff' : 'wave-locked',
-      handedOff: false,
-      poolSizeAtCommit: nextSize,
-      captainName: hostel.captains[0],
-      bags: [
-        ...SAMPLE_BAGS,
-        { bagId: 'BAG-104', studentName: state.studentName, room: `${hostel.short}-302`, summary: items[0].menuItem.name, handedOff: false, isCurrentUser: true },
-      ],
-    };
+      if (!validateMcpCartCap(subtotal).allowed) {
+        setOrderError('Cart exceeds ₹1,000 MCP v1 cart cap.');
+        return;
+      }
 
-    setState((p) => ({
-      ...p,
-      committedOrder: order,
-      cart: [],
-      monthlySpent: p.monthlySpent + Math.round(pricing.waveTotal),
-      wavePools: {
-        ...p.wavePools,
-        [p.hostelId]: {
-          ...p.wavePools[p.hostelId],
-          [p.selectedSlot]: { ...p.wavePools[p.hostelId][p.selectedSlot], orderCount: nextSize, captainClaimed: nextSize >= 4, captainName: nextSize >= 4 ? hostel.captains[0] : null },
+      const log = await callMcp(
+        'place_food_order',
+        {
+          hostelId: state.hostelId,
+          slotId: state.selectedSlot,
+          paymentId: state.selectedPaymentId,
+          total: pricing.waveTotal,
         },
-      },
-    }));
-    showToast(`Gate Pass ready! PIN 4829 · Pool at ${nextSize}`);
+        subtotal
+      );
+
+      if (log && log.status >= 400) {
+        setOrderError(log.error || 'Order call failed (not retried for safety).');
+        return;
+      }
+
+      const hostel = HOSTELS.find((h) => h.id === state.hostelId) ?? HOSTELS[4];
+      const slotMeta = WAVE_SLOTS[state.selectedSlot];
+      const nextSize = Math.max(currentPool.orderCount + 1, 2);
+      const payLabel =
+        state.paymentOptions.find((o) => o.id === state.selectedPaymentId)?.label ?? 'UPI';
+
+      const order: CommittedOrder = {
+        batchId: `CL-${hostel.short}-${slotMeta.time.replace(/\D/g, '')}`,
+        pickupCode: generatePickupCode(hostel.short),
+        hostelId: state.hostelId,
+        slotId: state.selectedSlot,
+        slotLabel: slotMeta.time,
+        items: state.cart,
+        subtotal,
+        total: pricing.waveTotal,
+        soloTotal: pricing.soloTotal,
+        savings: pricing.savings,
+        savingsPercent: pricing.savingsPercent,
+        paymentMethod: payLabel,
+        consent: state.consent,
+        stage: 'wave-locked',
+        poolSizeAtCommit: nextSize,
+        captainName: currentPool.captainName,
+        gateLocation: currentPool.gateLocation,
+        simulated: log?.mode !== 'live',
+      };
+
+      setState((p) => ({
+        ...p,
+        committedOrder: order,
+        cart: [],
+        mcpCartSubtotal: null,
+        monthlySpent: p.monthlySpent + Math.round(pricing.waveTotal),
+        wavePools: {
+          ...p.wavePools,
+          [p.hostelId]: {
+            ...p.wavePools[p.hostelId],
+            [p.selectedSlot]: {
+              ...p.wavePools[p.hostelId][p.selectedSlot],
+              orderCount: nextSize,
+            },
+          },
+        },
+      }));
+      showToast(`Pickup Code ${order.pickupCode} ready!`);
+    } catch (err) {
+      setOrderError(err instanceof Error ? err.message : 'Unable to place wave order.');
+    } finally {
+      setIsPlacing(false);
+    }
   };
 
   const nav: { id: ViewId; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: 'waves', label: 'Waves', icon: <Flame className="w-4 h-4" /> },
+    { id: 'waves', label: 'Wave Hub', icon: <Flame className="w-4 h-4" /> },
     { id: 'loopbot', label: 'LoopBot', icon: <Sparkles className="w-4 h-4" /> },
-    { id: 'pass', label: 'Pass', icon: <QrCode className="w-4 h-4" />, badge: cartCount || (state.committedOrder ? 1 : undefined) },
-    { id: 'ops', label: 'Ops', icon: <BarChart3 className="w-4 h-4" /> },
+    {
+      id: 'pass',
+      label: 'Checkout',
+      icon: <QrCode className="w-4 h-4" />,
+      badge: cartCount || (state.committedOrder ? 1 : undefined),
+    },
   ];
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-swirl-bone text-[#141110]">
-      <div className={`flex flex-col min-h-screen transition-all duration-300 ${inspectorOpen ? 'lg:w-[70%] w-full' : 'w-full'}`}>
-        {/* Bold Minimal FireFork Top Bar */}
-        <header className="sticky top-0 z-30 bg-[#12100E] text-white border-b-2 border-[#FF3B00] px-4 py-2.5">
-          <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
-            <button type="button" onClick={() => setView('waves')} className="flex items-center gap-2 shrink-0">
-              <div className="w-8 h-8 rounded-xl bg-[#FF3B00] flex items-center justify-center text-white">
-                <CampusFlameLogo className="w-5 h-5" />
-              </div>
-              <span className="font-display text-lg tracking-wider hidden sm:inline">
-                Campus<span className="text-[#FF3B00]">Loop</span>
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#ECEAE4] text-[#141110]">
+      {/* Main Area: 390px Centered Mobile Frame on Desktop, Full-Width on Mobile */}
+      <div
+        className={`flex-1 flex flex-col items-center justify-start py-0 lg:py-6 px-0 lg:px-6 transition-all ${
+          inspectorOpen ? 'lg:w-[66%]' : 'w-full'
+        }`}
+      >
+        <div className="w-full max-w-[390px] min-h-screen lg:min-h-[820px] bg-[#F6F5F2] lg:rounded-[36px] lg:border-[8px] lg:border-[#12100E] lg:shadow-2xl flex flex-col overflow-hidden relative">
+          {/* Top App Bar */}
+          <header className="sticky top-0 z-20 bg-[#12100E] text-white px-4 py-2.5 flex items-center justify-between gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setView('waves')}
+              className="flex items-center gap-2 min-w-0"
+            >
+              <span className="w-7 h-7 rounded-lg bg-[#FF5200] flex items-center justify-center shrink-0">
+                <Flame className="w-4 h-4 text-white" />
+              </span>
+              <span className="text-sm font-black tracking-tight truncate">
+                Swiggy <span className="text-[#FF5200]">CampusLoop</span>
               </span>
             </button>
 
-            <nav className="flex items-center gap-1">
-              {nav.map((n) => (
+            <button
+              type="button"
+              onClick={() => {
+                if (window.innerWidth < 1024) setMobileInspectorOpen(true);
+                else setInspectorOpen((o) => !o);
+              }}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold shrink-0"
+              aria-label="Toggle MCP Inspector"
+            >
+              <Terminal className="w-3 h-3 text-[#FF5200]" />
+              MCP
+              <span className="px-1 rounded bg-[#FF5200] text-white text-[9px]">
+                {state.mcpLogs.length}
+              </span>
+            </button>
+          </header>
+
+          {/* Active Screen */}
+          <main className="flex-1 overflow-y-auto px-3.5 pt-3.5 pb-20">
+            {view === 'waves' && (
+              <WaveHubView
+                studentName={state.studentName}
+                hostelId={state.hostelId}
+                monthlyBudget={state.monthlyBudget}
+                monthlySpent={state.monthlySpent}
+                budgetSource={state.budgetSource}
+                selectedSlot={state.selectedSlot}
+                wavePools={currentPools}
+                showAlertBanner={state.showAlertBanner}
+                onChangeHostel={(id) => {
+                  setState((p) => ({ ...p, hostelId: id }));
+                  callMcp('get_addresses', { hostelId: id });
+                }}
+                onSelectSlot={(slot) => setState((p) => ({ ...p, selectedSlot: slot }))}
+                onDismissAlert={() => setState((p) => ({ ...p, showAlertBanner: false }))}
+                onAskLoopBot={(prefill, slot) => {
+                  setState((p) => ({ ...p, selectedSlot: slot }));
+                  setPendingPrompt(prefill);
+                  setView('loopbot');
+                }}
+                onWhatsAppRescue={handleRescue}
+                onManualBudgetUpdate={(spent, budget) => {
+                  setState((p) => ({
+                    ...p,
+                    monthlySpent: spent,
+                    monthlyBudget: budget,
+                    budgetSource: { hydratedFromMcp: true, mode: 'manual' },
+                  }));
+                  showToast('Pocket-money meter updated');
+                }}
+              />
+            )}
+
+            {view === 'loopbot' && (
+              <LoopBotView
+                hostelId={state.hostelId}
+                selectedSlot={state.selectedSlot}
+                messages={state.chatMessages}
+                isThinking={isThinking}
+                addingId={addingId}
+                cartCount={cartCount}
+                errorMsg={chatError}
+                pendingPrompt={pendingPrompt}
+                onConsumePendingPrompt={() => setPendingPrompt(null)}
+                onSend={handleSend}
+                onAdd={handleAdd}
+                onGoCheckout={() => setView('pass')}
+                onDismissError={() => setChatError(null)}
+              />
+            )}
+
+            {view === 'pass' && (
+              <CheckoutView
+                hostelId={state.hostelId}
+                slotId={state.selectedSlot}
+                pool={currentPool}
+                cart={state.cart}
+                mcpCartSubtotal={state.mcpCartSubtotal}
+                mcpMode={state.mcpMode}
+                paymentOptions={state.paymentOptions}
+                selectedPaymentId={state.selectedPaymentId}
+                consent={state.consent}
+                safeDemoMode={state.safeDemoMode}
+                committed={state.committedOrder}
+                isPlacing={isPlacing}
+                orderError={orderError}
+                onSelectPayment={(id) => setState((p) => ({ ...p, selectedPaymentId: id }))}
+                onChangeConsent={(c) => setState((p) => ({ ...p, consent: c }))}
+                onToggleSafeDemoMode={() =>
+                  setState((p) => ({ ...p, safeDemoMode: !p.safeDemoMode }))
+                }
+                onCommit={handleCommit}
+                onRemoveItem={handleRemoveItem}
+                onNextStage={() =>
+                  setState((p) => {
+                    if (!p.committedOrder) return p;
+                    const i = STAGE_ORDER.indexOf(p.committedOrder.stage);
+                    return {
+                      ...p,
+                      committedOrder: {
+                        ...p.committedOrder,
+                        stage: STAGE_ORDER[Math.min(STAGE_ORDER.length - 1, i + 1)],
+                      },
+                    };
+                  })
+                }
+                onResetOrder={() =>
+                  setState((p) => ({ ...p, committedOrder: null, cart: [], mcpCartSubtotal: null }))
+                }
+                onGoLoopBot={() => setView('loopbot')}
+              />
+            )}
+          </main>
+
+          {/* Bottom Tab Bar (3 Core Hero Screens) */}
+          <nav className="sticky lg:absolute bottom-0 inset-x-0 z-20 bg-white border-t border-slate-200 px-3 py-2 grid grid-cols-3 gap-1">
+            {nav.map((n) => {
+              const active = view === n.id;
+              return (
                 <button
                   key={n.id}
                   type="button"
                   onClick={() => setView(n.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider transition ${
-                    view === n.id ? 'bg-[#FF3B00] text-white' : 'text-white/70 hover:text-white hover:bg-white/10'
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-bold transition relative ${
+                    active ? 'bg-orange-50 text-[#FF5200]' : 'text-slate-500 hover:text-[#12100E]'
                   }`}
                 >
                   {n.icon}
-                  <span className="hidden sm:inline">{n.label}</span>
+                  <span>{n.label}</span>
                   {n.badge !== undefined && (
-                    <span className="px-1.5 rounded-full bg-[#12100E] text-white text-[10px] font-black">{n.badge}</span>
+                    <span className="absolute top-0.5 right-4 min-w-[16px] h-4 px-1 rounded-full bg-[#FF5200] text-white text-[9px] font-black flex items-center justify-center">
+                      {n.badge}
+                    </span>
                   )}
                 </button>
-              ))}
-            </nav>
+              );
+            })}
+          </nav>
 
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setDemoOpen((o) => !o)}
-                className="p-2 rounded-xl bg-white/10 hover:bg-[#FF3B00] text-white transition"
-                title="Shift + D"
-              >
-                <Settings2 className="w-4 h-4" />
-              </button>
-              {!inspectorOpen && (
-                <button
-                  type="button"
-                  onClick={() => setInspectorOpen(true)}
-                  className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 text-white text-[11px] font-bold"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  <Terminal className="w-3.5 h-3.5 text-[#FF3B00]" />
-                  MCP
-                </button>
-              )}
+          {toast && (
+            <div className="fixed lg:absolute bottom-20 left-1/2 -translate-x-1/2 z-40 rounded-full bg-[#12100E] text-white px-3.5 py-1.5 text-[11px] font-bold shadow-xl border border-[#FF5200] whitespace-nowrap">
+              {toast}
             </div>
-          </div>
-        </header>
-
-        <main className="flex-1 w-full max-w-5xl mx-auto px-4 pt-5">
-          {view === 'waves' && (
-            <WaveHubView
-              studentName={state.studentName}
-              hostelId={state.hostelId}
-              monthlyBudget={state.monthlyBudget}
-              monthlySpent={state.monthlySpent}
-              wavePools={currentPools}
-              showAlertBanner={state.showAlertBanner}
-              onChangeHostel={(id) => {
-                setState((p) => ({ ...p, hostelId: id }));
-                callMcp('get_addresses', { hostelId: id });
-              }}
-              onDismissAlert={() => setState((p) => ({ ...p, showAlertBanner: false }))}
-              onAskLoopBot={(prefill, slot) => {
-                setState((p) => ({ ...p, selectedSlot: slot }));
-                setPendingPrompt(prefill);
-                setView('loopbot');
-              }}
-              onWhatsAppRescue={handleRescue}
-            />
           )}
-
-          {view === 'loopbot' && (
-            <LoopBotView
-              hostelId={state.hostelId}
-              selectedSlot={state.selectedSlot}
-              messages={state.chatMessages}
-              isThinking={isThinking}
-              addingId={addingId}
-              cartCount={cartCount}
-              pendingPrompt={pendingPrompt}
-              onConsumePendingPrompt={() => setPendingPrompt(null)}
-              onSend={handleSend}
-              onAdd={handleAdd}
-              onGoPass={() => setView('pass')}
-            />
-          )}
-
-          {view === 'pass' && (
-            <CheckoutView
-              hostelId={state.hostelId}
-              slotId={state.selectedSlot}
-              pool={currentPool}
-              cart={state.cart}
-              consent={state.consent}
-              splitWays={state.splitWays}
-              committed={state.committedOrder}
-              onChangeConsent={(c) => setState((p) => ({ ...p, consent: c }))}
-              onChangeSplit={(w) => setState((p) => ({ ...p, splitWays: w }))}
-              onRescue={() => handleRescue(state.selectedSlot)}
-              onCommit={handleCommit}
-              onNextStage={() =>
-                setState((p) => {
-                  if (!p.committedOrder) return p;
-                  const i = STAGE_ORDER.indexOf(p.committedOrder.stage);
-                  return { ...p, committedOrder: { ...p.committedOrder, stage: STAGE_ORDER[Math.min(3, i + 1)] } };
-                })
-              }
-              onResetOrder={() => setState((p) => ({ ...p, committedOrder: null, cart: [] }))}
-              onVerifyPin={(pin) => {
-                if (state.committedOrder?.pin !== pin) return false;
-                setState((p) =>
-                  p.committedOrder
-                    ? {
-                        ...p,
-                        committedOrder: {
-                          ...p.committedOrder,
-                          handedOff: true,
-                          bags: p.committedOrder.bags.map((b) => (b.isCurrentUser ? { ...b, handedOff: true } : b)),
-                        },
-                      }
-                    : p
-                );
-                showToast('PIN verified! Bag released (+₹5.50 credit)');
-                return true;
-              }}
-              onToast={showToast}
-            />
-          )}
-
-          {view === 'ops' && (
-            <OpsSimulatorView
-              wavePools={state.wavePools}
-              onSurge={() => {
-                setState((p) => {
-                  const next = { ...p.wavePools };
-                  for (const h of HOSTELS) {
-                    const bump = h.id === 7 ? 5 : Math.min(6, Math.max(3, next[h.id]['night-2245'].orderCount + 2));
-                    next[h.id] = {
-                      ...next[h.id],
-                      'night-2245': { ...next[h.id]['night-2245'], orderCount: bump, captainClaimed: bump >= 4, captainName: bump >= 4 ? h.captains[0] : null },
-                    };
-                  }
-                  return { ...p, wavePools: next };
-                });
-                showToast('Exam-Night Surge! All hostels cleared 2× floor.');
-              }}
-            />
-          )}
-        </main>
+        </div>
       </div>
 
+      {/* Desktop Right-Side MCP Inspector Panel */}
       {inspectorOpen && (
-        <div className="hidden lg:block lg:w-[30%] lg:h-screen lg:sticky lg:top-0">
+        <div className="hidden lg:block lg:w-[34%] lg:max-w-[440px] lg:h-screen lg:sticky lg:top-0">
           <McpInspector
             logs={state.mcpLogs}
             mcpMode={state.mcpMode}
             authStatus={authStatus}
-            safeDemoLock={state.safeDemoLock}
+            safeDemoMode={state.safeDemoMode}
             onToggleMode={(mode: McpMode) => setState((p) => ({ ...p, mcpMode: mode }))}
-            onToggleSafeLock={() => setState((p) => ({ ...p, safeDemoLock: !p.safeDemoLock }))}
+            onToggleSafeDemoMode={() =>
+              setState((p) => ({ ...p, safeDemoMode: !p.safeDemoMode }))
+            }
+            onDiscoverTools={discoverTools}
             onClear={() => setState((p) => ({ ...p, mcpLogs: [] }))}
-            onCollapse={() => setInspectorOpen(false)}
+            onClose={() => setInspectorOpen(false)}
           />
         </div>
       )}
 
-      <DemoControlPanel
-        open={demoOpen}
-        onClose={() => setDemoOpen(false)}
-        hostel7Count={state.wavePools[7]['night-2245'].orderCount}
-        onTriggerBanner={() => {
-          setState((p) => ({ ...p, showAlertBanner: true }));
-          setView('waves');
-        }}
-        onSetHostel7Count={(n) => {
-          setState((p) => ({
-            ...p,
-            hostelId: 7,
-            selectedSlot: 'night-2245',
-            wavePools: {
-              ...p.wavePools,
-              7: {
-                ...p.wavePools[7],
-                'night-2245': { ...p.wavePools[7]['night-2245'], orderCount: n, captainClaimed: n >= 4, captainName: n >= 4 ? HOSTELS[6].captains[0] : null },
-              },
-            },
-          }));
-          showToast(`Hostel 7 set to ${n}× orders`);
-        }}
-        onReset={() => {
-          localStorage.removeItem(STORAGE_KEY);
-          setState(initState());
-          setView('waves');
-          showToast('Demo reset!');
-        }}
-      />
-
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-xl bg-[#12100E] text-white px-4 py-2.5 text-xs font-bold shadow-2xl border-2 border-[#FF3B00]">
-          {toast}
+      {/* Mobile Bottom-Sheet MCP Inspector */}
+      {mobileInspectorOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 bg-black/60 flex flex-col justify-end">
+          <div className="w-full max-w-[430px] mx-auto">
+            <McpInspector
+              isMobileSheet
+              logs={state.mcpLogs}
+              mcpMode={state.mcpMode}
+              authStatus={authStatus}
+              safeDemoMode={state.safeDemoMode}
+              onToggleMode={(mode: McpMode) => setState((p) => ({ ...p, mcpMode: mode }))}
+              onToggleSafeDemoMode={() =>
+                setState((p) => ({ ...p, safeDemoMode: !p.safeDemoMode }))
+              }
+              onDiscoverTools={discoverTools}
+              onClear={() => setState((p) => ({ ...p, mcpLogs: [] }))}
+              onClose={() => setMobileInspectorOpen(false)}
+            />
+          </div>
         </div>
       )}
     </div>

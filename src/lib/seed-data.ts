@@ -1,183 +1,190 @@
-import type { AnchorKitchen, MenuItem, WavePoolState, WaveSlotId } from './types';
+import foodFixture from '../../fixtures/food-mcp.json';
+import { calculateCheckoutComparison } from './economics';
+import type { AnchorKitchen, MenuItem, PaymentOption, WavePoolState, WaveSlotId } from './types';
 
-export const WAVE_SLOTS: Record<
-  WaveSlotId,
-  { id: WaveSlotId; title: string; time: string; cutoff: string; countdownMins: number; tag: string }
-> = {
-  'night-2245': {
-    id: 'night-2245',
-    title: 'Study-Sprint',
-    time: '10:45 PM',
-    cutoff: 'Cutoff 10:00 PM',
-    countdownMins: 22,
-    tag: 'Pre-Curfew Drop',
-  },
+export interface WaveSlotMeta {
+  id: WaveSlotId;
+  title: string;
+  time: string;
+  cutoffLabel: string;
+  /** 24h hour & minute of T-45 min cutoff */
+  cutoffHour: number;
+  cutoffMinute: number;
+  /** 24h hour & minute of scheduled wave drop */
+  dropHour: number;
+  dropMinute: number;
+  tag: string;
+  prefillPrompt: string;
+}
+
+export const WAVE_SLOT_ORDER: WaveSlotId[] = [
+  'morning-815',
+  'lunch-1300',
+  'evening-1730',
+  'night-2245',
+];
+
+export const WAVE_SLOTS: Record<WaveSlotId, WaveSlotMeta> = {
   'morning-815': {
     id: 'morning-815',
     title: 'Morning Fuel',
     time: '8:15 AM',
-    cutoff: 'Cutoff 7:30 AM',
-    countdownMins: 54,
+    cutoffLabel: 'Cutoff 7:30 AM',
+    cutoffHour: 7,
+    cutoffMinute: 30,
+    dropHour: 8,
+    dropMinute: 15,
     tag: 'Pre-Class Drop',
+    prefillPrompt: 'High-protein South Indian breakfast under ₹160 for the 8:15 AM wave',
+  },
+  'lunch-1300': {
+    id: 'lunch-1300',
+    title: 'Lunch Rush',
+    time: '1:00 PM',
+    cutoffLabel: 'Cutoff 12:15 PM',
+    cutoffHour: 12,
+    cutoffMinute: 15,
+    dropHour: 13,
+    dropMinute: 0,
+    tag: 'Midday Drop',
+    prefillPrompt: 'High-protein rice bowl under ₹200 for the 1:00 PM wave',
+  },
+  'evening-1730': {
+    id: 'evening-1730',
+    title: 'Chai & Fuel',
+    time: '5:30 PM',
+    cutoffLabel: 'Cutoff 4:45 PM',
+    cutoffHour: 16,
+    cutoffMinute: 45,
+    dropHour: 17,
+    dropMinute: 30,
+    tag: 'Post-Lab Drop',
+    prefillPrompt: 'Spicy snack with chai under ₹160 for the 5:30 PM wave',
+  },
+  'night-2245': {
+    id: 'night-2245',
+    title: 'Study-Sprint',
+    time: '10:45 PM',
+    cutoffLabel: 'Cutoff 10:00 PM',
+    cutoffHour: 22,
+    cutoffMinute: 0,
+    dropHour: 22,
+    dropMinute: 45,
+    tag: 'Pre-Curfew Drop',
+    prefillPrompt: 'Spicy high-protein roll under ₹200 for the 10:45 PM wave',
   },
 };
 
 export const HOSTELS = [
-  { id: 1, name: 'Hostel 1', short: 'H1', captains: ['Riya S.', 'Kabir M.'] },
-  { id: 2, name: 'Hostel 2', short: 'H2', captains: ['Ananya P.', 'Rohan K.'] },
-  { id: 3, name: 'Hostel 3', short: 'H3', captains: ['Vikram D.', 'Meera N.'] },
-  { id: 4, name: 'Hostel 4', short: 'H4', captains: ['Sanya R.', 'Nikhil G.'] },
-  { id: 5, name: 'Hostel 5', short: 'H5', captains: ['Ishaan V.', 'Tanvi L.'] },
-  { id: 6, name: 'Hostel 6', short: 'H6', captains: ['Pranav J.', 'Diya K.'] },
-  { id: 7, name: 'Hostel 7', short: 'H7', captains: ['Karan V.', 'Neha S.', 'Aditya R.'] },
-  { id: 8, name: 'Hostel 8', short: 'H8', captains: ['Harsh P.', 'Shruti A.'] },
+  { id: 1, name: 'Hostel 1', short: 'H1', gateLocation: 'Hostel 1 Main Gate', captains: ['Riya S.', 'Kabir M.'] },
+  { id: 2, name: 'Hostel 2', short: 'H2', gateLocation: 'Hostel 2 Main Gate', captains: ['Ananya P.', 'Rohan K.'] },
+  { id: 3, name: 'Hostel 3', short: 'H3', gateLocation: 'Hostel 3 Main Gate', captains: ['Vikram D.', 'Meera N.'] },
+  { id: 4, name: 'Hostel 4', short: 'H4', gateLocation: 'Hostel 4 Main Gate', captains: ['Sanya R.', 'Nikhil G.'] },
+  { id: 5, name: 'Hostel 5', short: 'H5', gateLocation: 'Hostel 5 Main Gate', captains: ['Ishaan Verma', 'Tanvi L.'] },
+  { id: 6, name: 'Hostel 6', short: 'H6', gateLocation: 'Hostel 6 Main Gate', captains: ['Pranav J.', 'Diya K.'] },
+  { id: 7, name: 'Hostel 7', short: 'H7', gateLocation: 'Hostel 7 Main Gate', captains: ['Karan V.', 'Neha S.'] },
+  { id: 8, name: 'Hostel 8', short: 'H8', gateLocation: 'Hostel 8 Main Gate', captains: ['Harsh P.', 'Shruti A.'] },
 ];
 
-export const ANCHOR_KITCHENS: AnchorKitchen[] = [
-  { id: 'roll-mafia', name: 'Roll Mafia Express', distanceKm: 1.1, rating: 4.5, sealCertified: true },
-  { id: 'protein-bowl', name: 'Protein Bowl Co.', distanceKm: 1.4, rating: 4.6, sealCertified: true },
-  { id: 'south-spice', name: 'South Spice Tiffins', distanceKm: 0.9, rating: 4.7, sealCertified: true },
-];
+export const DEFAULT_HOSTEL_ID = 5;
 
-export const MENU_CATALOG: MenuItem[] = [
-  {
-    id: 'rm-double-egg',
-    kitchenId: 'roll-mafia',
-    kitchenName: 'Roll Mafia Express',
-    name: 'Spicy Double-Egg Chicken Roll',
-    price: 190,
-    soloTotal: 266,
-    waveTotal: 196,
-    veg: false,
-    slots: ['night-2245'],
-    proteinGrams: 28,
-    badges: [
-      { label: '28g Protein', tone: 'protein' },
-      { label: 'Under ₹200', tone: 'budget' },
-    ],
-    tags: ['spicy', 'protein', 'roll', 'egg', 'chicken', 'night', '200'],
-    hostelCount: 2,
-  },
-  {
-    id: 'rm-paneer-wrap',
-    kitchenId: 'roll-mafia',
-    kitchenName: 'Roll Mafia Express',
-    name: 'Smoky Paneer Tikka Wrap',
-    price: 210,
-    soloTotal: 286,
-    waveTotal: 216,
-    veg: true,
-    slots: ['night-2245'],
-    proteinGrams: 22,
-    badges: [
-      { label: 'Study Focus', tone: 'focus' },
-      { label: 'Anchor Match', tone: 'anchor' },
-    ],
-    tags: ['spicy', 'paneer', 'veg', 'roll', 'wrap', 'protein', 'night'],
-    hostelCount: 2,
-  },
-  {
-    id: 'pb-paneer-bowl',
-    kitchenId: 'protein-bowl',
-    kitchenName: 'Protein Bowl Co.',
-    name: 'Herb Paneer Quinoa Bowl',
-    price: 179,
-    soloTotal: 255,
-    waveTotal: 185,
-    veg: true,
-    slots: ['night-2245', 'morning-815'],
-    proteinGrams: 24,
-    badges: [
-      { label: '24g Protein', tone: 'protein' },
-      { label: 'Under ₹180', tone: 'budget' },
-    ],
-    tags: ['veg', 'bowl', 'budget', '180', 'paneer', 'focus', 'protein'],
-    hostelCount: 1,
-  },
-  {
-    id: 'ss-pesarattu',
-    kitchenId: 'south-spice',
-    kitchenName: 'South Spice Tiffins',
-    name: 'Moong Dal Pesarattu + Coffee',
-    price: 145,
-    soloTotal: 221,
-    waveTotal: 151,
-    veg: true,
-    slots: ['morning-815'],
-    proteinGrams: 17,
-    badges: [
-      { label: 'High Protein', tone: 'protein' },
-      { label: 'Under ₹150', tone: 'budget' },
-    ],
-    tags: ['breakfast', 'morning', '9 am', 'class', 'dosa', 'coffee', 'veg'],
-    hostelCount: 2,
-  },
-  {
-    id: 'ss-idli-coffee',
-    kitchenId: 'south-spice',
-    kitchenName: 'South Spice Tiffins',
-    name: 'Ghee Podi Idli + Filter Coffee',
-    price: 135,
-    soloTotal: 211,
-    waveTotal: 141,
-    veg: true,
-    slots: ['morning-815'],
-    proteinGrams: 12,
-    badges: [
-      { label: 'Quick Fuel', tone: 'focus' },
-      { label: 'Anchor Match', tone: 'anchor' },
-    ],
-    tags: ['breakfast', 'morning', '9 am', 'idli', 'coffee', 'veg'],
-    hostelCount: 2,
-  },
-];
+export const ANCHOR_KITCHENS: AnchorKitchen[] = foodFixture.restaurants.map((r) => ({
+  id: r.id,
+  name: r.name,
+  cuisine: r.cuisine,
+  distanceKm: r.distanceKm,
+  rating: r.rating,
+  sealCertified: r.swiggySeal,
+}));
+
+export const MENU_CATALOG: MenuItem[] = foodFixture.menuItems.map((m) => {
+  const cmp = calculateCheckoutComparison(m.price);
+  return {
+    id: m.id,
+    kitchenId: m.kitchenId,
+    kitchenName: m.kitchenName,
+    name: m.name,
+    description: m.description,
+    price: m.price,
+    soloTotal: Math.round(cmp.soloTotal),
+    waveTotal: Math.round(cmp.waveTotal),
+    veg: m.veg,
+    spicyLevel: m.spicyLevel as 'mild' | 'medium' | 'high',
+    rating: m.rating,
+    slots: m.slots as WaveSlotId[],
+    proteinGrams: m.proteinGrams,
+    badges: m.badges as MenuItem['badges'],
+    tags: m.tags,
+    hostelCount: m.hostelCount,
+  };
+});
+
+export const MOCK_PAYMENT_OPTIONS: PaymentOption[] = foodFixture.paymentOptions as PaymentOption[];
 
 export function createInitialWavePools(): Record<number, Record<WaveSlotId, WavePoolState>> {
-  const counts: Record<number, { morning: number; night: number }> = {
-    1: { morning: 3, night: 4 },
-    2: { morning: 2, night: 3 },
-    3: { morning: 4, night: 5 },
-    4: { morning: 1, night: 2 },
-    5: { morning: 3, night: 4 },
-    6: { morning: 2, night: 1 },
-    7: { morning: 3, night: 3 },
-    8: { morning: 1, night: 2 },
+  const counts: Record<number, Record<WaveSlotId, number>> = {
+    1: { 'morning-815': 3, 'lunch-1300': 2, 'evening-1730': 2, 'night-2245': 4 },
+    2: { 'morning-815': 2, 'lunch-1300': 3, 'evening-1730': 1, 'night-2245': 3 },
+    3: { 'morning-815': 4, 'lunch-1300': 2, 'evening-1730': 3, 'night-2245': 5 },
+    4: { 'morning-815': 1, 'lunch-1300': 2, 'evening-1730': 1, 'night-2245': 2 },
+    5: { 'morning-815': 3, 'lunch-1300': 1, 'evening-1730': 2, 'night-2245': 3 },
+    6: { 'morning-815': 2, 'lunch-1300': 2, 'evening-1730': 1, 'night-2245': 1 },
+    7: { 'morning-815': 3, 'lunch-1300': 3, 'evening-1730': 2, 'night-2245': 3 },
+    8: { 'morning-815': 1, 'lunch-1300': 2, 'evening-1730': 2, 'night-2245': 2 },
   };
   const pools: Record<number, Record<WaveSlotId, WavePoolState>> = {};
   for (const h of HOSTELS) {
-    const c = counts[h.id];
-    pools[h.id] = {
-      'morning-815': {
+    pools[h.id] = {} as Record<WaveSlotId, WavePoolState>;
+    for (const slotId of WAVE_SLOT_ORDER) {
+      const orderCount = counts[h.id][slotId];
+      pools[h.id][slotId] = {
         hostelId: h.id,
         hostelName: h.name,
-        slotId: 'morning-815',
-        orderCount: c.morning,
+        slotId,
+        orderCount,
         activeKitchenCounts: {
-          'south-spice': Math.max(1, Math.ceil(c.morning * 0.65)),
-          'protein-bowl': Math.max(0, c.morning - Math.ceil(c.morning * 0.65)),
+          'roll-mafia': Math.max(0, Math.ceil(orderCount * 0.5)),
+          'protein-bowl': Math.max(0, Math.floor(orderCount * 0.5)),
         },
-        captainClaimed: c.morning >= 4,
-        captainName: c.morning >= 4 ? h.captains[0] : null,
-      },
-      'night-2245': {
-        hostelId: h.id,
-        hostelName: h.name,
-        slotId: 'night-2245',
-        orderCount: c.night,
-        activeKitchenCounts: {
-          'roll-mafia': Math.max(1, Math.ceil(c.night * 0.6)),
-          'protein-bowl': Math.max(0, c.night - Math.ceil(c.night * 0.6)),
-        },
-        captainClaimed: c.night >= 4,
-        captainName: c.night >= 4 ? h.captains[0] : null,
-      },
-    };
+        captainName: h.captains[0],
+        gateLocation: h.gateLocation,
+      };
+    }
   }
   return pools;
 }
 
-export const SAMPLE_BAGS = [
-  { bagId: 'BAG-101', studentName: 'Rohan K.', room: 'H7-314', summary: 'Double-Egg Roll', handedOff: true },
-  { bagId: 'BAG-102', studentName: 'Ishika V.', room: 'H7-208', summary: 'Paneer Tikka Wrap', handedOff: true },
-  { bagId: 'BAG-103', studentName: 'Tanmay J.', room: 'H7-419', summary: 'Herb Paneer Bowl', handedOff: false },
-];
+/** Small Phase 2 static mock cards (clearly labelled "Phase 2" in UI) */
+export const PHASE2_COLAB_VOTE = {
+  title: 'Campus Co-Lab Vote',
+  phaseLabel: 'Phase 2',
+  prompt: 'Next hostel pop-up menu?',
+  options: [
+    { id: 'momos', label: 'Darjeeling Momos', votes: 64 },
+    { id: 'shawarma', label: 'Shawarma Club', votes: 51 },
+  ],
+};
+
+export const PHASE2_SQUAD_XP = {
+  title: 'Squad XP',
+  phaseLabel: 'Phase 2',
+  squadName: 'H5 Third Floor',
+  xp: 420,
+  nextGoal: 500,
+  streak: '4-wave streak · unlocks free chai',
+};
+
+export function generatePickupCode(hostelShort: string, seed?: string): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  if (seed && seed.length >= 3) {
+    for (let i = 0; i < 3; i++) {
+      suffix += chars[seed.charCodeAt(i % seed.length) % chars.length];
+    }
+  } else {
+    for (let i = 0; i < 3; i++) {
+      suffix += chars[Math.floor(Math.random() * chars.length)];
+    }
+  }
+  return `CL${hostelShort.replace(/\D/g, '') || '5'}-${suffix}`;
+}

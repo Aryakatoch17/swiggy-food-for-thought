@@ -1,0 +1,297 @@
+{
+  "server": "/food",
+  "mode": "simulated",
+  "defaultHostelId": 5,
+  "addresses": [
+    {
+      "id": "addr-h5-gate",
+      "label": "Hostel 5 Main Gate",
+      "hostelId": 5,
+      "addressLine": "Hostel 5 Main Gate, North Campus Loop, Near Old Library Road",
+      "annotation": "Hostel 5 Gate (Wave Captain Pickup)",
+      "campusWaveEnabled": true,
+      "gateLocation": "Hostel 5 Main Gate",
+      "captainName": "Ishaan Verma"
+    },
+    {
+      "id": "addr-h1-gate",
+      "label": "Hostel 1 Gate",
+      "hostelId": 1,
+      "addressLine": "Hostel 1 Gate, East Quadrangle",
+      "annotation": "Hostel 1 Gate",
+      "campusWaveEnabled": true,
+      "gateLocation": "Hostel 1 Main Gate",
+      "captainName": "Riya Sharma"
+    },
+    {
+      "id": "addr-h3-gate",
+      "label": "Hostel 3 Gate",
+      "hostelId": 3,
+      "addressLine": "Hostel 3 Gate, Central Lawn",
+      "annotation": "Hostel 3 Gate",
+      "campusWaveEnabled": true,
+      "gateLocation": "Hostel 3 Main Gate",
+      "captainName": "Vikram Deshmukh"
+    },
+    {
+      "id": "addr-h7-gate",
+      "label": "Hostel 7 Gate",
+      "hostelId": 7,
+      "addressLine": "Hostel 7 Gate, South Academic Wing",
+      "annotation": "Hostel 7 Gate",
+      "campusWaveEnabled": true,
+      "gateLocation": "Hostel 7 Main Gate",
+      "captainName": "Karan Varma"
+    }
+  ],
+  "orderHistory": {
+    "month": "December 2026",
+    "ordersCount": 11,
+    "monthlySpent": 2140,
+    "monthlyBudget": 3500,
+    "recentOrders": [
+      { "orderId": "SW-9012", "restaurant": "Roll Mafia Express", "amount": 196, "date": "2026-12-20" },
+      { "orderId": "SW-8941", "restaurant": "Protein Bowl Co.", "amount": 185, "date": "2026-12-18" },
+      { "orderId": "SW-8877", "restaurant": "South Spice Tiffins", "amount": 151, "date": "2026-12-15" }
+    ]
+  },
+  "restaurants": [
+    {
+      "id": "roll-mafia",
+      "name": "Roll Mafia Express",
+      "cuisine": "Rolls, Kathi Wraps, Street Fuel",
+      "distanceKm": 1.1,
+      "rating": 4.5,
+      "prepMins": 18,
+      "swiggySeal": true
+    },
+    {
+      "id": "protein-bowl",
+      "name": "Protein Bowl Co.",
+      "cuisine": "Rice Bowls, Paneer & Millet Meals",
+      "distanceKm": 1.4,
+      "rating": 4.6,
+      "prepMins": 20,
+      "swiggySeal": true
+    },
+    {
+      "id": "south-spice",
+      "name": "South Spice Tiffins",
+      "cuisine": "South Indian, Dosa, Filter Coffee",
+      "distanceKm": 0.9,
+      "rating": 4.7,
+      "prepMins": 14,
+      "swiggySeal": true
+    },
+    {
+      "id": "desi-wok",
+      "name": "Desi Wok Express",
+      "cuisine": "Indo-Chinese, Fried Rice, Momos",
+      "distanceKm": 1.3,
+      "rating": 4.4,
+      "prepMins": 19,
+      "swiggySeal": true
+    },
+    {
+      "id": "biryani-blues",
+      "name": "Biryani Blues Campus",
+      "cuisine": "Biryani, Bowls, Kebabs",
+      "distanceKm": 1.6,
+      "rating": 4.5,
+      "prepMins": 22,
+      "swiggySeal": true
+    }
+  ],
+  "menuItems": [
+    {
+      "id": "rm-double-egg",
+      "kitchenId": "roll-mafia",
+      "kitchenName": "Roll Mafia Express",
+      "name": "Spicy Double-Egg Chicken Roll",
+      "description": "Whole-wheat paratha wrapped with charred chicken tikka, double egg, mint chutney & pickled onions.",
+      "price": 190,
+      "veg": false,
+      "spicyLevel": "high",
+      "rating": 4.6,
+      "slots": ["evening-1730", "night-2245"],
+      "proteinGrams": 28,
+      "badges": [
+        { "label": "Natural protein", "tone": "protein" },
+        { "label": "Pocket-money friendly", "tone": "budget" }
+      ],
+      "tags": ["spicy", "protein", "roll", "wrap", "egg", "chicken", "night", "late", "evening", "200"],
+      "hostelCount": 3
+    },
+    {
+      "id": "rm-paneer-wrap",
+      "kitchenId": "roll-mafia",
+      "kitchenName": "Roll Mafia Express",
+      "name": "Smoky Paneer Tikka Roll",
+      "description": "Tandoori-spiced malai paneer, crunchy bell peppers, green chilli chutney in a warm rumali wrap.",
+      "price": 185,
+      "veg": true,
+      "spicyLevel": "medium",
+      "rating": 4.5,
+      "slots": ["lunch-1300", "evening-1730", "night-2245"],
+      "proteinGrams": 22,
+      "badges": [
+        { "label": "Sustained focus", "tone": "focus" },
+        { "label": "Natural protein", "tone": "protein" },
+        { "label": "Pocket-money friendly", "tone": "budget" }
+      ],
+      "tags": ["spicy", "paneer", "veg", "roll", "wrap", "protein", "night", "lunch", "200"],
+      "hostelCount": 2
+    },
+    {
+      "id": "pb-paneer-bowl",
+      "kitchenId": "protein-bowl",
+      "kitchenName": "Protein Bowl Co.",
+      "name": "Herb Paneer & Rajma Quinoa Bowl",
+      "description": "Roasted herb paneer, slow-simmered rajma, jeera quinoa and zesty curd dip built for long study blocks.",
+      "price": 179,
+      "veg": true,
+      "spicyLevel": "mild",
+      "rating": 4.7,
+      "slots": ["morning-815", "lunch-1300", "night-2245"],
+      "proteinGrams": 24,
+      "badges": [
+        { "label": "Natural protein", "tone": "protein" },
+        { "label": "Sustained focus", "tone": "focus" },
+        { "label": "Pocket-money friendly", "tone": "budget" }
+      ],
+      "tags": ["veg", "bowl", "budget", "180", "paneer", "rajma", "focus", "protein", "lunch", "night"],
+      "hostelCount": 2
+    },
+    {
+      "id": "pb-chicken-bowl",
+      "kitchenId": "protein-bowl",
+      "kitchenName": "Protein Bowl Co.",
+      "name": "Peri-Peri Chicken Rice Bowl",
+      "description": "Smoky peri-peri grilled chicken over cilantro rice with charred corn and roasted peanuts.",
+      "price": 199,
+      "veg": false,
+      "spicyLevel": "high",
+      "rating": 4.6,
+      "slots": ["lunch-1300", "night-2245"],
+      "proteinGrams": 32,
+      "badges": [
+        { "label": "Natural protein", "tone": "protein" },
+        { "label": "Sustained focus", "tone": "focus" }
+      ],
+      "tags": ["spicy", "chicken", "bowl", "rice", "protein", "lunch", "night", "200"],
+      "hostelCount": 1
+    },
+    {
+      "id": "ss-pesarattu",
+      "kitchenId": "south-spice",
+      "kitchenName": "South Spice Tiffins",
+      "name": "Moong Dal Pesarattu + Filter Coffee",
+      "description": "Crisp green-moong dosa with ginger chutney paired with strong brass-dabara filter coffee.",
+      "price": 145,
+      "veg": true,
+      "spicyLevel": "mild",
+      "rating": 4.8,
+      "slots": ["morning-815", "evening-1730"],
+      "proteinGrams": 17,
+      "badges": [
+        { "label": "Natural protein", "tone": "protein" },
+        { "label": "Pocket-money friendly", "tone": "budget" }
+      ],
+      "tags": ["breakfast", "morning", "8:15", "9 am", "class", "dosa", "coffee", "chai", "veg", "150"],
+      "hostelCount": 3
+    },
+    {
+      "id": "ss-idli-coffee",
+      "kitchenId": "south-spice",
+      "kitchenName": "South Spice Tiffins",
+      "name": "Ghee Podi Idli + Filter Coffee",
+      "description": "Fluffy steamed idlis tossed in spicy gunpowder podi and ghee with hot South Indian coffee.",
+      "price": 135,
+      "veg": true,
+      "spicyLevel": "medium",
+      "rating": 4.7,
+      "slots": ["morning-815", "evening-1730"],
+      "proteinGrams": 12,
+      "badges": [
+        { "label": "Sustained focus", "tone": "focus" },
+        { "label": "Pocket-money friendly", "tone": "budget" }
+      ],
+      "tags": ["breakfast", "morning", "class", "idli", "podi", "spicy", "coffee", "evening", "veg"],
+      "hostelCount": 2
+    },
+    {
+      "id": "dw-veg-momos",
+      "kitchenId": "desi-wok",
+      "kitchenName": "Desi Wok Express",
+      "name": "Schezwan Paneer Momos + Iced Chai",
+      "description": "Six steamed-then-tossed spicy paneer momos with roasted garlic dip and chilled masala chai.",
+      "price": 155,
+      "veg": true,
+      "spicyLevel": "high",
+      "rating": 4.4,
+      "slots": ["evening-1730", "night-2245"],
+      "proteinGrams": 14,
+      "badges": [
+        { "label": "Pocket-money friendly", "tone": "budget" },
+        { "label": "Evening pick-me-up", "tone": "focus" }
+      ],
+      "tags": ["spicy", "momos", "snack", "evening", "chai", "5:30", "veg", "paneer", "160", "200"],
+      "hostelCount": 2
+    },
+    {
+      "id": "bb-mini-biryani",
+      "kitchenId": "biryani-blues",
+      "kitchenName": "Biryani Blues Campus",
+      "name": "Hyderabadi Chicken Dum Handi (Solo)",
+      "description": "Fragrant basmati rice layered with spiced chicken, caramelized onions, mirchi ka salan & raita.",
+      "price": 210,
+      "veg": false,
+      "spicyLevel": "high",
+      "rating": 4.5,
+      "slots": ["lunch-1300", "night-2245"],
+      "proteinGrams": 26,
+      "badges": [
+        { "label": "Natural protein", "tone": "protein" },
+        { "label": "Sustained focus", "tone": "focus" }
+      ],
+      "tags": ["biryani", "spicy", "chicken", "lunch", "1 pm", "dinner", "night", "protein", "220"],
+      "hostelCount": 3
+    }
+  ],
+  "coupons": [
+    {
+      "code": "CAMPUSWAVE20",
+      "title": "Flat ₹20 off on wave orders ₹160+",
+      "discountAmount": 20,
+      "minSubtotal": 160,
+      "appliedByDefault": true
+    },
+    {
+      "code": "HOSTEL5ZERO",
+      "title": "₹0 delivery fee when 2+ orders pool",
+      "discountAmount": 0,
+      "minSubtotal": 0,
+      "appliedByDefault": true
+    }
+  ],
+  "paymentOptions": [
+    {
+      "id": "upi-gpay",
+      "label": "UPI · GPay / PhonePe",
+      "type": "UPI",
+      "subtitle": "Instant · Recommended for students"
+    },
+    {
+      "id": "swiggy-money",
+      "label": "Swiggy Money Wallet",
+      "type": "WALLET",
+      "subtitle": "Balance: ₹420 (simulated)"
+    },
+    {
+      "id": "card-debit",
+      "label": "Student Debit Card ••4821",
+      "type": "CARD",
+      "subtitle": "Zero extra fee"
+    }
+  ]
+}
