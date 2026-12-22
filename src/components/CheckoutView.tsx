@@ -43,6 +43,7 @@ interface CheckoutViewProps {
   cart: CartItem[];
   mcpCartSubtotal: number | null;
   mcpMode: McpMode;
+  effectiveLive: boolean;
   paymentOptions: PaymentOption[];
   selectedPaymentId: string;
   consent: FallbackConsent;
@@ -74,6 +75,7 @@ export function CheckoutView({
   cart,
   mcpCartSubtotal,
   mcpMode,
+  effectiveLive,
   paymentOptions,
   selectedPaymentId,
   consent,
@@ -456,8 +458,9 @@ export function CheckoutView({
       {/* Fallback Consent when Pool < 2 */}
       {isRisk && (
         <section className="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] p-3.5 space-y-2 text-[11px]">
-          <div className="font-semibold text-[#991B1B]">
-            Pool currently &lt; 2 — choose cutoff fallback
+          <div className="font-semibold text-[#991B1B] leading-snug">
+            Currently 1 order pooled — adding yours makes 2 (unlocks ₹0 delivery). If a wave stays
+            &lt; 2 at cutoff, choose fallback:
           </div>
           <div className="grid grid-cols-2 gap-2 font-medium">
             {(
@@ -557,11 +560,17 @@ export function CheckoutView({
             </div>
             <p className="text-[12.5px] text-[#6B645E] leading-relaxed">
               Safe Demo Mode is <strong className="text-[#161311]">OFF</strong>. Continuing calls
-              the live Swiggy Food MCP place-order tool once (never retried) for{' '}
+              the Swiggy Food MCP place-order tool once (never retried) for{' '}
               <strong className="text-[#161311] tabular-nums">
                 {formatInr(pricing.waveTotal)}
               </strong>{' '}
               to {hostel.gateLocation}.
+              {!effectiveLive && (
+                <span className="block mt-2 text-[11px] font-medium text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-2.5 py-1.5">
+                  Heads up: USE_MOCK_MCP=true or OAuth disconnected, so the server will still return
+                  a SIMULATED result.
+                </span>
+              )}
             </p>
             <div className="flex gap-2 pt-1">
               <button

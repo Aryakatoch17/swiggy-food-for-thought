@@ -226,7 +226,8 @@ export function buildSimulatedMcpResponse(tool: string, args: Record<string, unk
       }
       const itemId = String(args.itemId ?? '');
       const catalogItem = MENU_CATALOG.find((m) => m.id === itemId);
-      const deltaQty = typeof args.quantity === 'number' ? args.quantity : 1;
+      const rawDelta = typeof args.quantity === 'number' && Number.isFinite(args.quantity) ? Math.trunc(args.quantity) : 1;
+      const deltaQty = rawDelta;
       if (catalogItem) {
         const existing = cart.items.find((c) => c.itemId === itemId);
         if (existing) {
@@ -247,9 +248,11 @@ export function buildSimulatedMcpResponse(tool: string, args: Record<string, unk
       break;
     }
     case 'fetch_food_coupons': {
-      const cartSub = Number(
-        args.foodSubtotal ?? getMockCart().items.reduce((s, c) => s + c.price * c.qty, 0)
-      );
+      const rawSub = Number(args.foodSubtotal);
+      const cartSub =
+        Number.isFinite(rawSub) && rawSub >= 0
+          ? rawSub
+          : getMockCart().items.reduce((s, c) => s + c.price * c.qty, 0);
       const eligible = foodFixture.coupons.filter((c) => cartSub >= c.minSubtotal);
       structuredContent = {
         availableCoupons: foodFixture.coupons,
@@ -262,7 +265,7 @@ export function buildSimulatedMcpResponse(tool: string, args: Record<string, unk
       const cart = getMockCart();
       const computedSub = cart.items.reduce((s, c) => s + c.price * c.qty, 0);
       const foodSubtotal =
-        typeof args.foodSubtotal === 'number' && args.foodSubtotal > 0
+        typeof args.foodSubtotal === 'number' && Number.isFinite(args.foodSubtotal) && args.foodSubtotal > 0
           ? args.foodSubtotal
           : computedSub;
       const cmp = calculateCheckoutComparison(foodSubtotal);

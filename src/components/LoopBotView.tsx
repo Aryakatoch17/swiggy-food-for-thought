@@ -6,6 +6,7 @@ import {
   ArrowRight,
   ArrowUp,
   Loader2,
+  RotateCcw,
   Sparkles,
 } from 'lucide-react';
 import { HOSTELS, WAVE_SLOTS } from '@/lib/seed-data';
@@ -18,11 +19,13 @@ interface LoopBotViewProps {
   isThinking: boolean;
   addingId: string | null;
   cartCount: number;
+  cartItemIds: string[];
   errorMsg: string | null;
   pendingPrompt?: string | null;
   onConsumePendingPrompt?: () => void;
   onSend: (prompt: string) => void;
   onAdd: (item: MenuItem) => void;
+  onResetChat: () => void;
   onGoCheckout: () => void;
   onDismissError: () => void;
 }
@@ -40,11 +43,13 @@ export function LoopBotView({
   isThinking,
   addingId,
   cartCount,
+  cartItemIds,
   errorMsg,
   pendingPrompt,
   onConsumePendingPrompt,
   onSend,
   onAdd,
+  onResetChat,
   onGoCheckout,
   onDismissError,
 }: LoopBotViewProps) {
@@ -92,15 +97,26 @@ export function LoopBotView({
           </div>
         </div>
 
-        {cartCount > 0 && (
+        <div className="flex items-center gap-1.5 shrink-0">
+          {cartCount > 0 && (
+            <button
+              type="button"
+              onClick={onGoCheckout}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF4EC] border border-[#FBD9B8] text-[#C2540A] hover:bg-[#FC8019] hover:text-white hover:border-[#FC8019] text-[11px] font-semibold transition tabular-nums"
+            >
+              Checkout ({cartCount}) <ArrowRight className="w-3 h-3" />
+            </button>
+          )}
           <button
             type="button"
-            onClick={onGoCheckout}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF4EC] border border-[#FBD9B8] text-[#C2540A] hover:bg-[#FC8019] hover:text-white hover:border-[#FC8019] text-[11px] font-semibold transition shrink-0 tabular-nums"
+            onClick={onResetChat}
+            title="Refresh chat"
+            aria-label="Refresh chat"
+            className="p-1.5 rounded-full text-[#6B645E] hover:text-[#161311] hover:bg-[#F7F5F2] transition"
           >
-            Checkout ({cartCount}) <ArrowRight className="w-3 h-3" />
+            <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
           </button>
-        )}
+        </div>
       </div>
 
       {/* Conversation Stream */}
@@ -156,8 +172,9 @@ export function LoopBotView({
               {m.items && m.items.length > 0 && (
                 <div className="space-y-2.5 pt-0.5">
                   {m.items.map((item) => {
-                    const added = m.addedIds?.includes(item.id);
+                    const added = cartItemIds.includes(item.id);
                     const busy = addingId === item.id;
+                    const anyBusy = addingId !== null;
                     return (
                       <div
                         key={item.id}
@@ -217,7 +234,7 @@ export function LoopBotView({
                           </p>
                           <button
                             type="button"
-                            disabled={busy}
+                            disabled={anyBusy}
                             onClick={() => onAdd(item)}
                             className={`px-3.5 py-1.5 rounded-xl text-[11.5px] font-semibold shrink-0 transition flex items-center gap-1 ${
                               added

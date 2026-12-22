@@ -44,7 +44,7 @@ function findTool(tools: McpToolDescriptor[], match: (name: string, desc: string
  * Normalize raw MCP search/menu response items into UI MenuItem cards when in live mode.
  * Falls back gracefully to fixture catalog matching when simulated.
  */
-function extractMenuItemsFromLogs(logs: McpToolLog[]): MenuItem[] {
+function extractMenuItemsFromLogs(logs: McpToolLog[], activeSlotId: WaveSlotId): MenuItem[] {
   const catalogMatchIds: string[] = [];
   const dynamicLiveItems: MenuItem[] = [];
 
@@ -75,7 +75,7 @@ function extractMenuItemsFromLogs(logs: McpToolLog[]): MenuItem[] {
           waveTotal: Math.round(Math.max(0, normalizedPrice - 14)),
           veg: Boolean(obj.veg ?? obj.isVeg ?? false),
           rating: typeof obj.rating === 'number' ? obj.rating : 4.4,
-          slots: ['night-2245'],
+          slots: [activeSlotId],
           proteinGrams: 18,
           badges: [
             { label: 'Pocket-money friendly', tone: 'budget' },
@@ -147,6 +147,7 @@ async function runLlmAgentLoop(params: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
       },
+      signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
         model,
         messages,
@@ -165,7 +166,7 @@ async function runLlmAgentLoop(params: {
 
     if (!msg.tool_calls || msg.tool_calls.length === 0) {
       const intent = parseStudentIntent(params.prompt, params.slotId);
-      const candidates = extractMenuItemsFromLogs(params.logs);
+      const candidates = extractMenuItemsFromLogs(params.logs, intent.slotId);
       return {
         message: msg.content?.trim() || fallbackMessage(intent),
         items: rankMenuItems(candidates, intent, params.prompt),
@@ -207,7 +208,7 @@ async function runLlmAgentLoop(params: {
   const intent = parseStudentIntent(params.prompt, params.slotId);
   return {
     message: fallbackMessage(intent),
-    items: rankMenuItems(extractMenuItemsFromLogs(params.logs), intent, params.prompt),
+    items: rankMenuItems(extractMenuItemsFromLogs(params.logs, intent.slotId), intent, params.prompt),
   };
 }
 
@@ -258,7 +259,7 @@ async function runDiscoveredFallbackLoop(params: {
     );
   }
 
-  const candidates = extractMenuItemsFromLogs(params.logs);
+  const candidates = extractMenuItemsFromLogs(params.logs, intent.slotId);
   const ranked = rankMenuItems(candidates, intent, params.prompt);
 
   const menuTool = findTool(

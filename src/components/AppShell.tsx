@@ -37,6 +37,15 @@ const STAGE_ORDER: OrderStage[] = [
   'captain-handoff',
 ];
 
+function buildWelcomeMessage(studentName: string, hostelId: number): ChatMessage {
+  const hostel = HOSTELS.find((h) => h.id === hostelId) ?? HOSTELS[4];
+  return {
+    id: `welcome-${hostel.id}-${Date.now()}`,
+    role: 'assistant',
+    content: `Hi ${studentName} — you’re on ${hostel.name} (${hostel.gateLocation}). Tell me what you’re craving, your budget, and which wave.`,
+  };
+}
+
 function initState(): AppState {
   return {
     studentName: 'Aarav',
@@ -55,14 +64,7 @@ function initState(): AppState {
     selectedPaymentId: MOCK_PAYMENT_OPTIONS[0].id,
     consent: 'auto-cancel',
     committedOrder: null,
-    chatMessages: [
-      {
-        id: 'welcome',
-        role: 'assistant',
-        content:
-          'Hi Aarav — tell me what you’re craving, your budget, and which hostel wave. I’ll discover Swiggy /food MCP tools and rank taste-first picks.',
-      },
-    ],
+    chatMessages: [buildWelcomeMessage('Aarav', DEFAULT_HOSTEL_ID)],
     mcpLogs: [],
   };
 }
@@ -167,7 +169,8 @@ export function AppShell() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const oauthParam = params.get('oauth');
-    if (oauthParam === 'connected') {
+    const justConnected = oauthParam === 'connected';
+    if (justConnected) {
       showToast('Swiggy /food OAuth connected');
       window.history.replaceState({}, '', window.location.pathname);
     } else if (oauthParam === 'error') {
@@ -181,13 +184,19 @@ export function AppShell() {
       .then((s: McpAuthStatus) => {
         setAuthStatus(s);
         if (s.connected && !s.mockEnvFlag) {
-          setState((p) => ({ ...p, mcpMode: 'live' }));
+          setState((p) => ({
+            ...p,
+            mcpMode: 'live',
+            budgetSource: justConnected
+              ? { hydratedFromMcp: false, mode: 'live' }
+              : p.budgetSource,
+          }));
         }
       })
       .catch(() => {});
   }, [showToast]);
 
-  // Hydrate monthly pocket-money meter from MCP order history on load
+  // Hydrate monthly pocket-money meter from MCP order history on load or after OAuth connect
   useEffect(() => {
     if (!hydrated || state.budgetSource.hydratedFromMcp) return;
     (async () => {
@@ -220,7 +229,7 @@ export function AppShell() {
       }));
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated]);
+  }, [hydrated, state.budgetSource.hydratedFromMcp]);
 
   const currentPools = state.wavePools[state.hostelId] ?? state.wavePools[DEFAULT_HOSTEL_ID];
   const currentPool = currentPools[state.selectedSlot] ?? currentPools['night-2245'];
@@ -228,6 +237,7 @@ export function AppShell() {
 
   const handleSend = useCallback(
     async (prompt: string) => {
+      if (isThinking) return;
       setChatError(null);
       setState((p) => ({
         ...p,
@@ -285,11 +295,12 @@ export function AppShell() {
         setIsThinking(false);
       }
     },
-    [state.hostelId, state.selectedSlot, state.mcpMode, state.safeDemoMode]
+    [isThinking, state.hostelId, state.selectedSlot, state.mcpMode, state.safeDemoMode]
   );
 
   const handleAdd = useCallback(
     async (item: MenuItem) => {
+      if (addingId !== null) return;
       const nextSub =
         state.cart.reduce((s, c) => s + c.menuItem.price * c.qty, 0) + item.price;
       setAddingId(item.id);
@@ -334,29 +345,31 @@ export function AppShell() {
           ? (payLog!.response.options as PaymentOption[])
           : null;
 
-        setState((p) => ({
-          ...p,
-          cart: [...p.cart, { menuItem: item, qty: 1, slotId: p.selectedSlot }],
-          mcpCartSubtotal: mcpSubtotal,
-          paymentOptions:
-            fetchedOptions && fetchedOptions.length > 0 ? fetchedOptions : p.paymentOptions,
-          selectedPaymentId:
-            fetchedOptions && fetchedOptions.length > 0
-              ? fetchedOptions[0].id
-              : p.selectedPaymentId,
-          committedOrder: null,
-          chatMessages: p.chatMessages.map((m) =>
-            m.items?.some((i) => i.id === item.id)
-              ? { ...m, addedIds: Array.from(new Set([...(m.addedIds ?? []), item.id])) }
-              : m
-          ),
-        }));
+        setState((p) => {
+          const existingIdx = p.cart.findIndex((c) => c.menuItem.id === item.id);
+          const nextCart =
+            existingIdx >= 0
+              ? p.cart.map((c, idx) => (idx === existingIdx ? { ...c, qty: c.qty + 1 } : c))
+              : [...p.cart, { menuItem: item, qty: 1, slotId: p.selectedSlot }];
+          return {
+            ...p,
+            cart: nextCart,
+            mcpCartSubtotal: mcpSubtotal,
+            paymentOptions:
+              fetchedOptions && fetchedOptions.length > 0 ? fetchedOptions : p.paymentOptions,
+            selectedPaymentId:
+              fetchedOptions && fetchedOptions.length > 0
+                ? fetchedOptions[0].id
+                : p.selectedPaymentId,
+            committedOrder: null,
+          };
+        });
         showToast(`Added ${item.name}`);
       } finally {
         setAddingId(null);
       }
     },
-    [state.cart, state.hostelId, callMcp, showToast]
+    [addingId, state.cart, state.hostelId, callMcp, showToast]
   );
 
   const handleRemoveItem = useCallback(
@@ -562,8 +575,25 @@ export function AppShell() {
                 wavePools={currentPools}
                 showAlertBanner={state.showAlertBanner}
                 onChangeHostel={(id) => {
-                  setState((p) => ({ ...p, hostelId: id }));
+                  if (id === state.hostelId) return;
+                  const nextHostel = HOSTELS.find((h) => h.id === id) ?? HOSTELS[4];
+                  const hadCart = state.cart.length > 0;
+                  setChatError(null);
+                  setOrderError(null);
+                  setPendingPrompt(null);
+                  setState((p) => ({
+                    ...p,
+                    hostelId: id,
+                    cart: [],
+                    mcpCartSubtotal: null,
+                    committedOrder: null,
+                    chatMessages: [buildWelcomeMessage(p.studentName, id)],
+                  }));
+                  if (hadCart) {
+                    callMcp('update_food_cart', { hostelId: id, reset: true }, 0);
+                  }
                   callMcp('get_addresses', { hostelId: id });
+                  showToast(`Switched to ${nextHostel.name} — chat & cart refreshed`);
                 }}
                 onSelectSlot={(slot) => setState((p) => ({ ...p, selectedSlot: slot }))}
                 onDismissAlert={() => setState((p) => ({ ...p, showAlertBanner: false }))}
@@ -593,11 +623,21 @@ export function AppShell() {
                 isThinking={isThinking}
                 addingId={addingId}
                 cartCount={cartCount}
+                cartItemIds={state.cart.map((c) => c.menuItem.id)}
                 errorMsg={chatError}
                 pendingPrompt={pendingPrompt}
                 onConsumePendingPrompt={() => setPendingPrompt(null)}
                 onSend={handleSend}
                 onAdd={handleAdd}
+                onResetChat={() => {
+                  setChatError(null);
+                  setPendingPrompt(null);
+                  setState((p) => ({
+                    ...p,
+                    chatMessages: [buildWelcomeMessage(p.studentName, p.hostelId)],
+                  }));
+                  showToast('LoopBot chat refreshed');
+                }}
                 onGoCheckout={() => setView('pass')}
                 onDismissError={() => setChatError(null)}
               />
@@ -611,6 +651,9 @@ export function AppShell() {
                 cart={state.cart}
                 mcpCartSubtotal={state.mcpCartSubtotal}
                 mcpMode={state.mcpMode}
+                effectiveLive={Boolean(
+                  authStatus?.connected && !authStatus?.mockEnvFlag && state.mcpMode === 'live'
+                )}
                 paymentOptions={state.paymentOptions}
                 selectedPaymentId={state.selectedPaymentId}
                 consent={state.consent}

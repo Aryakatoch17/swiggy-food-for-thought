@@ -50,8 +50,18 @@ export function getLlmModel(): string | null {
   return process.env.LLM_MODEL || 'gpt-4o-mini';
 }
 
+const PKCE_TTL_MS = 10 * 60 * 1000;
+
 export function getOAuthSession(): StoredSession | null {
-  return g.__clFoodSession ?? null;
+  const s = g.__clFoodSession ?? null;
+  if (!s) return null;
+  const expiresMs = Date.parse(s.expiresAt);
+  if (Number.isFinite(expiresMs) && Date.now() >= expiresMs) {
+    g.__clFoodSession = null;
+    g.__clDiscoveredTools = null;
+    return null;
+  }
+  return s;
 }
 
 export function setOAuthSession(session: StoredSession | null) {
@@ -105,6 +115,7 @@ async function discoverOAuthMetadata(): Promise<{
   try {
     const prRes = await fetch(`${origin}/.well-known/oauth-protected-resource`, {
       cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
     });
     if (prRes.ok) {
       const pr = (await prRes.json()) as { authorization_servers?: string[] };
@@ -126,7 +137,10 @@ async function discoverOAuthMetadata(): Promise<{
 
   for (const metaUrl of candidateUrls) {
     try {
-      const asRes = await fetch(metaUrl, { cache: 'no-store' });
+      const asRes = await fetch(metaUrl, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      });
       if (asRes.ok) {
         const meta = (await asRes.json()) as {
           authorization_endpoint?: string;
@@ -165,6 +179,7 @@ export async function buildOAuthAuthorizeUrl(origin: string): Promise<string> {
       const regRes = await fetch(meta.registrationEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
           client_name: 'Swiggy CampusLoop Demo',
           redirect_uris: [redirectUri],
@@ -191,11 +206,16 @@ export async function buildOAuthAuthorizeUrl(origin: string): Promise<string> {
   const state = crypto.randomBytes(16).toString('hex');
 
   if (!g.__clFoodPkce) g.__clFoodPkce = new Map();
+  // Prune expired PKCE entries (> 10 minutes old)
+  const now = Date.now();
+  for (const [k, v] of g.__clFoodPkce.entries()) {
+    if (now - v.createdAt > PKCE_TTL_MS) g.__clFoodPkce.delete(k);
+  }
   g.__clFoodPkce.set(state, {
     verifier,
     clientId,
     tokenEndpoint: meta.tokenEndpoint,
-    createdAt: Date.now(),
+    createdAt: now,
   });
 
   const defaultScope = meta.scopesSupported?.length
@@ -216,6 +236,7 @@ export async function buildOAuthAuthorizeUrl(origin: string): Promise<string> {
 export function consumePkceEntry(state: string): PkceEntry | null {
   const entry = g.__clFoodPkce?.get(state) ?? null;
   if (entry) g.__clFoodPkce?.delete(state);
+  if (entry && Date.now() - entry.createdAt > PKCE_TTL_MS) return null;
   return entry;
 }
 
